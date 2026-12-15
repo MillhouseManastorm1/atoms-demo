@@ -6,6 +6,14 @@ application. Each section names the command that produced the log.
 * Deployment: Hong Kong host `119.28.7.15` (`VM-0-6-ubuntu`), compose project
   `atoms-demo` (`atoms-demo-app-1`, `atoms-demo-caddy-1`,
   `atoms-demo-postgres-1`). PostgreSQL stays bound to `127.0.0.1:5432`.
+* **What the gates measured.** The app image the host serves is
+  `atoms-demo-app:latest` = `sha256:0c7241d0…`, built 26 s after commit `c876e9a`
+  (21:10:29Z; the whole M4 diff is in that commit or earlier — the only later
+  commits touch `scripts/` and `docs/evidence/`). `docker inspect
+  atoms-demo-app-1` reports that exact image id. The last two UI gates (Visual
+  Edit and the 45-second path) were **re-measured at 21:42–21:43Z against that
+  container** and each log therefore holds two runs: the first pass and the
+  re-measurement. Both are ALL PASS.
 * Runtime: `mode=live`, `agentRuntime=direct`, `mockLlm=false`,
   `LLM_MODEL=deepseek-v4.1-flash` through provider alias `opencode-go-2`,
   `LLM_MAX_TOKENS=16384`, `LLM_TIMEOUT_MS=120000` (unchanged from M2). All of that
@@ -106,14 +114,16 @@ The survey printed before the delete showed `crewboard 13 / crash-lab 17 /
 lumen-roasters 4 / (none) 7`: the four `lumen-roasters` rows are the M1 seed that
 M4 replaces, removed by exact workspace id, not by pattern.
 
-Two further passes are recorded, because the card kept exercising the app after
-that first wipe — `m4-db-cleanup-after-presetrun.log` (the presetrun/retry gates:
-`1|2|5|9` → `0|0|0|0`) and the second section of `m4-bootstrap-after-cleanup.log`
-(the bootstrap check itself). The delivered state is `0|0|0|0` with `0|0|0`
-orphans, and the app re-seeds itself on the next request, which
-`m4-bootstrap-after-cleanup.log` proves **on the public entry**: a cookieless
-`POST /api/bootstrap` returns `seeded:true`, the crash-lab fixture at v1, the
-crewboard showcase at **v3**, and `activeProjectId` pointing at the showcase.
+Further passes are recorded, because the card kept exercising the app after that
+first wipe: `m4-db-cleanup-after-presetrun.log` (the presetrun/retry gates:
+`1|2|5|9` → `0|0|0|0`), the second section of `m4-bootstrap-after-cleanup.log`
+(the bootstrap check itself), and `m4-db-cleanup-final.log` (`2|4|10|18` →
+`0|0|0|0`, from the two UI gates that were re-measured against the delivered
+image). The delivered state is `0|0|0|0` with `0|0|0` orphans, and the app
+re-seeds itself on the next request, which `m4-bootstrap-after-cleanup.log` proves
+**on the public entry**: a cookieless `POST /api/bootstrap` returns
+`seeded:true`, the crash-lab fixture at v1, the crewboard showcase at **v3**, and
+`activeProjectId` pointing at the showcase.
 
 ## 3. Deliverable 2 — the three preset prompts, measured one by one
 
@@ -194,8 +204,9 @@ Screenshots: `m4-03-empty-project.png`, `m4-05-run-failure.png`,
 
 ## 5. Deliverable 4 — Visual Edit, chip form (v4.1 §2 P1.5 / §3)
 
-`m4-browser-visual.log` — **`ALL PASS (11 checks)`**, and the browser request body
-captured from the wire:
+`m4-browser-visual.log` — **`ALL PASS (11 checks)`** in both of its runs (the first
+pass, and the re-measurement against the delivered image), and the browser request
+body captured from the wire:
 
 ```
 {"trigger":"visual_edit",
@@ -221,24 +232,26 @@ travels through the same `runs` pipeline as every other trigger.
 ## 6. The 45-second review path (acceptance item 6)
 
 `m4-browser-path45.log` — fresh session (cookies cleared, so a brand-new
-workspace), timed step by step:
+workspace), timed step by step. The file holds **two** runs of the same gate:
 
 ```
-[0.0s] open (fresh session, no cookie)
-[0.8s] workspace mounted (bootstrap + seed + first project loaded)
-[0.8s] preview mounted (sandboxed app running)
-[0.8s] showcase v3 visible
-[1.0s] Code tab open
-[1.0s] Diff rendered            (v2 → v3 · 3 file(s) · +21 / −6)
-[1.2s] back to Preview
-[1.2s] iteration sent
-[35.8s] new version v4 committed
-=== RESULT: ALL PASS ===   the whole review path stays under 45 seconds — 35.8s
+run A (21:11Z)              run B (21:43Z, against the delivered image)
+[0.0s] open                 [0.0s] open
+[0.8s] workspace mounted    [0.8s] workspace mounted
+[0.8s] preview mounted      [1.1s] preview mounted
+[0.8s] showcase v3 visible  [1.1s] showcase v3 visible
+[1.0s] Code tab open        [1.2s] Code tab open
+[1.0s] Diff rendered        [1.2s] Diff rendered
+[1.2s] back to Preview      [1.4s] back to Preview
+[1.2s] iteration sent       [1.4s] iteration sent
+[35.8s] v4 committed        [30.2s] v4 committed
+=== RESULT: ALL PASS (2 checks) ===   both runs, 35.8 s and 30.2 s
 ```
 
 Screenshots `m4-09-path45-step1-preview.png`, `m4-10-path45-step2-diff.png`,
-`m4-11-path45-step3-new-version.png`. 34.7 s of the 35.8 s is the model thinking;
-the UI never blocked or errored, and no Issue Report appeared at any step.
+`m4-11-path45-step3-new-version.png`. In both runs almost all of the elapsed time is
+the model thinking (34.7 s of 35.8 s; 28.8 s of 30.2 s); the UI never blocked or
+errored, and no Issue Report appeared at any step.
 
 ## 7. Defects found by this card and fixed (disclosure)
 
