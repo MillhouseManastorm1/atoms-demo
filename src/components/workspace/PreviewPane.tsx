@@ -78,6 +78,14 @@ export type PreviewPaneProps = {
   /** Present once the shell has been asked to resolve something. */
   resolveState?: ResolveState;
   onResolve?: (error: RuntimeErrorPayload) => void;
+  /** M4 §2 P1.5: one picked element, lifted to the shell as a chip. */
+  onElementSelected?: (element: {
+    selector: string;
+    tagName: string;
+    textContent: string;
+    outerHTML: string;
+  }) => void;
+  onSelectionCleared?: () => void;
 };
 
 export default function PreviewPane({
@@ -86,6 +94,8 @@ export default function PreviewPane({
   onFileOpen,
   resolveState = { kind: 'idle' },
   onResolve,
+  onElementSelected,
+  onSelectionCleared,
 }: PreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const logIdRef = useRef(0);
@@ -98,10 +108,28 @@ export default function PreviewPane({
   const [ready, setReady] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [selectMode, setSelectMode] = useState(false);
+  // Kept in a ref: `renderPreview` must not be re-created when the parent passes
+  // a new arrow function, or the preview would rebuild on every render.
+  const clearSelectionRef = useRef(onSelectionCleared);
+  useEffect(() => {
+    clearSelectionRef.current = onSelectionCleared;
+  }, [onSelectionCleared]);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  /** Turns Select Element mode on/off inside the sandboxed frame. */
+  const setSelectModeInFrame = useCallback(
+    (on: boolean) => {
+      setSelectMode(on);
+      const frame = iframeRef.current;
+      if (!frame || !doc) return;
+      frame.contentWindow?.postMessage({ type: 'atoms.select', token: doc.token, enabled: on }, '*');
+    },
+    [doc],
+  );
 
   const renderPreview = useCallback(() => {
     const token = createBridgeToken();
@@ -116,6 +144,9 @@ export default function PreviewPane({
     setRejects([]);
     setAccepted(0);
     setReady(false);
+    // A reload replaces the frame: selection mode cannot survive it.
+    setSelectMode(false);
+    clearSelectionRef.current?.();
   }, [projectId, files]);
 
   useEffect(() => {
@@ -184,11 +215,24 @@ export default function PreviewPane({
         case 'storage':
           applyStorage(message);
           break;
+        case 'selection':
+          setSelectMode(false);
+          onElementSelected?.({
+            selector: message.selector,
+            tagName: message.tagName,
+            textContent: message.textContent,
+            outerHTML: message.outerHTML,
+          });
+          break;
+        case 'selection-mode':
+          setSelectMode(message.enabled);
+          if (!message.enabled) onSelectionCleared?.();
+          break;
         default:
           break;
       }
     },
-    [applyStorage, pushLog],
+    [applyStorage, onElementSelected, onSelectionCleared, pushLog],
   );
 
   useEffect(() => {
@@ -326,6 +370,36 @@ export default function PreviewPane({
         {firstError ? (
           <IssueReportCard error={firstError} resolveState={resolveState} onResolve={onResolve} />
         ) : null}
+
+        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2">
+          <button
+            type="button"
+            onClick={() => setSelectModeInFrame(!selectMode)}
+            data-testid="select-element-toggle"
+            title={selectMode ? 'Exit Select Element mode' : 'Pick one element to edit'}
+            className={cx(
+              'pointer-events-auto flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-lg transition',
+              selectMode
+                ? 'border-[#4F6BFF] bg-[#4F6BFF] text-white'
+                : 'border-[#E5E7EB] bg-white/95 text-neutral-700 backdrop-blur',
+            )}
+          >
+            {selectMode ? (
+              <>
+                <span>Click to select an element</span>
+                <span className="text-white/60">·</span>
+                <span className="underline decoration-white/50 underline-offset-2">Exit</span>
+              </>
+            ) : (
+              <>
+                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-current text-[9px]">
+                  +
+                </span>
+                <span>Select element</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {showConsole ? (

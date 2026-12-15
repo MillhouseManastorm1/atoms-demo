@@ -1,0 +1,76 @@
+# command: node scripts/m4-live.mjs --base http://119.28.7.15 --mode smoke --out docs/evidence/m4-smoke.log
+# started_at: 2026-12-15T20:37:25.941Z
+# base: http://119.28.7.15
+# mode: smoke
+
+# health: mode=live agentRuntime=direct mockLlm=false model=n/a
+PASS  deployment is in live mode — mode=live
+PASS  bootstrap returns 200 — status=200
+      workspace=w_35c2433b-cd7e-460f-b280-60c4ee961d60 issuedToken=true seeded=true projects=2
+PASS  workspace cookie held in memory — HttpOnly token never written to disk
+PASS  create project 201 — id=p_7012c83e-af72-44fa-9621-c488c69f7031
+[2026-12-15T20:37:26.610Z] >>> POST /api/projects/p_7012c83e-af72-44fa-9621-c488c69f7031/runs (smoke) body={"prompt":"Add a one-line footer to the page that reads: Built with Atoms.","trigger":"prompt"}
+[2026-12-15T20:37:26.731Z] <<< HTTP 200 x-run-id=fd888e23-1f9f-4e94-96d1-8bfaa42764d1 x-agent-runtime=direct
+[2026-12-15T20:37:26.732Z] {"type":"run.started","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1","projectId":"p_7012c83e-af72-44fa-9621-c488c69f7031","mode":"direct","trigger":"prompt","requestId":"d5510e62-bfbf-4f75-851b-051cc58bafc7","startedAt":"2026-12-15T20:37:26.386Z"}
+[2026-12-15T20:37:26.732Z] {"type":"agent.switch","agent":"Mike","role":"Team Leader","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:28.305Z] {"type":"agent.switch","agent":"Alex","role":"Engineer","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:29.857Z] {"type":"plan","agent":"Alex","text":"Add a single-line footer reading \"Built with Atoms.\" to index.html.","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:29.921Z] {"type":"file.start","path":"index.html","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:29.921Z] {"type":"file.delta","path":"index.html","chunk":"<!doctyp","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:29.962Z] {"type":"file.delta","path":"index.html","chunk":"e html>\n<html lang","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:29.981Z] {"type":"file.delta","path":"index.html","chunk":"=\"en\">\n  <head>\n ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.032Z] {"type":"file.delta","path":"index.html","chunk":"   <meta charset","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.066Z] {"type":"file.delta","path":"index.html","chunk":"=\"utf-8\" />\n    <met","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.107Z] {"type":"file.delta","path":"index.html","chunk":"a name=\"viewport\" content=\"widt","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.138Z] {"type":"file.delta","path":"index.html","chunk":"h=device-width, initial","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.179Z] {"type":"file.delta","path":"index.html","chunk":"-scale=1\" />\n   ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.208Z] {"type":"file.delta","path":"index.html","chunk":" <title>New project</","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.254Z] {"type":"file.delta","path":"index.html","chunk":"title>\n  </head>","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.283Z] {"type":"file.delta","path":"index.html","chunk":"\n  <body>\n    <main","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.341Z] {"type":"file.delta","path":"index.html","chunk":" style=\"font-family:","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.354Z] {"type":"file.delta","path":"index.html","chunk":" ui-sans-serif, system-ui;","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.403Z] {"type":"file.delta","path":"index.html","chunk":" padding: 48p","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.438Z] {"type":"file.delta","path":"index.html","chunk":"x; co","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.455Z] {"type":"file.delta","path":"index.html","chunk":"lor: #1f2421\">\n","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.515Z] {"type":"file.delta","path":"index.html","chunk":"      <h1 style=\"font","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.523Z] {"type":"file.delta","path":"index.html","chunk":"-family: Georgia, serif","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.562Z] {"type":"file.delta","path":"index.html","chunk":"; letter-spac","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.602Z] {"type":"file.delta","path":"index.html","chunk":"ing: -0.02e","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.643Z] {"type":"file.delta","path":"index.html","chunk":"m\">Start here.</h","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.674Z] {"type":"file.delta","path":"index.html","chunk":"1>\n      <p style","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.711Z] {"type":"file.delta","path":"index.html","chunk":"=\"color: #6","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.751Z] {"type":"file.delta","path":"index.html","chunk":"b7280\">\n        This is ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.802Z] {"type":"file.delta","path":"index.html","chunk":"an empty project scaffold. Ask ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.823Z] {"type":"file.delta","path":"index.html","chunk":"the team for a change,","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.861Z] {"type":"file.delta","path":"index.html","chunk":" or edit\n        <co","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.875Z] {"type":"file.delta","path":"index.html","chunk":"de>index.html</code","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.934Z] {"type":"file.delta","path":"index.html","chunk":"> in the Code panel and pr","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.965Z] {"type":"file.delta","path":"index.html","chunk":"ess Save.\n      ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:30.988Z] {"type":"file.delta","path":"index.html","chunk":"</p>\n    </main>\n   ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.031Z] {"type":"file.delta","path":"index.html","chunk":" <footer style=\"font-fa","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.058Z] {"type":"file.delta","path":"index.html","chunk":"mily: ui-sans-serif, s","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.085Z] {"type":"file.delta","path":"index.html","chunk":"ystem-ui; paddi","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.122Z] {"type":"file.delta","path":"index.html","chunk":"ng: 16px 48px","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.164Z] {"type":"file.delta","path":"index.html","chunk":"; color: ","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.198Z] {"type":"file.delta","path":"index.html","chunk":"#6b7280; font-si","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.238Z] {"type":"file.delta","path":"index.html","chunk":"z","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.271Z] {"type":"file.delta","path":"index.html","chunk":"e: 14px; border-","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.302Z] {"type":"file.delta","path":"index.html","chunk":"top: 1px sol","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.341Z] {"type":"file.delta","path":"index.html","chunk":"id #e5e7eb\">\n      Built wi","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.374Z] {"type":"file.delta","path":"index.html","chunk":"th Atoms.\n    </f","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.407Z] {"type":"file.delta","path":"index.html","chunk":"ooter>\n  </body>\n","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.488Z] {"type":"file.delta","path":"index.html","chunk":"</html>\n","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:31.488Z] {"type":"file.end","path":"index.html","bytes":771,"runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1"}
+[2026-12-15T20:37:32.280Z] {"type":"version.created","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1","versionId":"p_7012c83e-af72-44fa-9621-c488c69f7031__v2","number":2,"source":"ai","label":"AI · Add a one-line footer to the page that reads: Bu","suggestions":["Make the footer stick to the bottom of the viewport","Center the footer text and add a subtle link","Add a © year to the footer line"],"summary":"Added a one-line footer at the bottom of the page that reads \"Built with Atoms.\", styled to match the existing scaffold text. The main content is unchanged.","planText":null}
+[2026-12-15T20:37:32.281Z] {"type":"run.completed","runId":"fd888e23-1f9f-4e94-96d1-8bfaa42764d1","projectId":"p_7012c83e-af72-44fa-9621-c488c69f7031","outcome":"files_updated","versionId":"p_7012c83e-af72-44fa-9621-c488c69f7031__v2","versionNumber":2,"files":["index.html"],"usage":{"promptTokens":1041,"completionTokens":429,"totalTokens":1470},"durationMs":5557}
+[2026-12-15T20:37:32.281Z] <<< stream closed after 5671ms, 52 events, runId=fd888e23-1f9f-4e94-96d1-8bfaa42764d1
+
+PASS  stream HTTP 200 — status=200
+PASS  no run.failed
+PASS  version.created emitted — n=2
+      files written: index.html:771
+PASS  project stores the new version — versions=1:seed,2:ai
+      event types: run.started,agent.switch,agent.switch,plan,file.start,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.delta,file.end,version.created,run.completed
+
+# finished_at: 2026-12-15T20:37:32.520Z (started 2026-12-15T20:37:25.938Z)
+=== RESULT: ALL PASS (8 checks) ===

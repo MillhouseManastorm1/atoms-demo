@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { cx, PlaceholderButton, Spinner } from '@/components/ui';
+import { cx, Spinner } from '@/components/ui';
 import { stepCardsFromEvents, type StepCard } from '@/lib/client/events';
+import { PRESET_PROMPTS } from '@/lib/presets';
 import type { ChatMessage, ProjectDetail, RunEvent, VersionSummary } from '@/lib/types';
 
 /**
@@ -17,10 +18,20 @@ export type RunView = {
   events: RunEvent[];
   phase: 'running' | 'completed' | 'stopped' | 'failed';
   error?: string;
+  /** Code the server reported (e.g. UPSTREAM_FAILED), when one was sent. */
+  errorCode?: string;
   startedAt: number;
 };
 
 export type LocalMessage = { id: string; content: string; at: number };
+
+/** Element captured by the preview's Select Element mode (M4 §2 P1.5). */
+export type SelectedElement = {
+  selector: string;
+  tagName: string;
+  textContent: string;
+  outerHTML: string;
+};
 
 export type ChatPaneProps = {
   detail: ProjectDetail;
@@ -28,11 +39,40 @@ export type ChatPaneProps = {
   localMessages: LocalMessage[];
   onSend: (prompt: string) => void;
   onStop: () => void;
+  onRetry: () => void;
   onOpenPath: (path: string) => void;
   onOpenPreview: () => void;
+  onRemix: (version: VersionSummary) => void;
+  /** Present while an element is selected in the preview. */
+  selectedElement: SelectedElement | null;
+  onClearSelection: () => void;
 };
 
-const SUGGESTIONS = ['Add dark mode', 'Add keyboard shortcuts', 'Export data'];
+const SUGGESTIONS = PRESET_PROMPTS;
+
+/** A short, honest one-liner for the failure classes the pipeline can produce. */
+function failureHint(error: string | undefined): string {
+  const text = (error ?? '').toLowerCase();
+  if (text.includes('timeout') || text.includes('timed out')) {
+    return 'The model did not answer inside the 120 s budget. Retry, or ask for a smaller change.';
+  }
+  if (
+    text.includes('fetch') ||
+    text.includes('network') ||
+    text.includes('socket') ||
+    text.includes('econn') ||
+    text.includes('terminated')
+  ) {
+    return 'The connection dropped before the run finished. Nothing was committed — retry.';
+  }
+  if (text.includes('atoms_file') || text.includes('protocol') || text.includes('discarded')) {
+    return 'The answer did not follow the file protocol, so the server refused to commit it. Retry usually gets a clean answer.';
+  }
+  if (text.includes('rejected by validation')) {
+    return 'The generated files broke a project rule (path, size or a missing index.html), so nothing was committed.';
+  }
+  return 'Nothing was committed: the previous version is still the current one.';
+}
 
 export default function ChatPane({
   detail,
@@ -40,8 +80,12 @@ export default function ChatPane({
   localMessages,
   onSend,
   onStop,
+  onRetry,
   onOpenPath,
   onOpenPreview,
+  onRemix,
+  selectedElement,
+  onClearSelection,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
   const running = run?.phase === 'running';
@@ -79,6 +123,20 @@ export default function ChatPane({
       </header>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" data-testid="chat-stream">
+        {detail.messages.length === 0 && localMessages.length === 0 && !run ? (
+          <div
+            className="mx-auto mt-6 max-w-[92%] rounded-2xl border border-dashed border-[#E5E7EB] bg-white/70 px-4 py-5 text-center"
+            data-testid="chat-empty-state"
+          >
+            <p className="font-serif text-lg text-neutral-800">This project has no conversation yet.</p>
+            <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-neutral-500">
+              Describe the change you want in the box below, or start from one of the three
+              follow-ups. Alex writes complete files, the preview runs them under a strict
+              sandbox, and every run becomes a new version you can diff and restore.
+            </p>
+          </div>
+        ) : null}
+
         {detail.messages.map((message) => (
           <MessageBlock
             key={message.id}
@@ -88,6 +146,7 @@ export default function ChatPane({
             }
             onOpenPath={onOpenPath}
             onOpenPreview={onOpenPreview}
+            onRemix={onRemix}
           />
         ))}
 
@@ -96,13 +155,20 @@ export default function ChatPane({
             <div className="max-w-[85%] rounded-2xl border border-[#E5E7EB] bg-white px-3 py-2">
               <p className="whitespace-pre-wrap text-sm text-neutral-800">{message.content}</p>
               <p className="mt-1 text-right font-mono text-[10px] text-neutral-400">
-                local · not persisted in M1
+                sending · this run is not committed yet
               </p>
             </div>
           </div>
         ))}
 
-        {run ? <LiveRunCard run={run} onOpenPath={onOpenPath} onOpenPreview={onOpenPreview} /> : null}
+        {run ? (
+          <LiveRunCard
+            run={run}
+            onOpenPath={onOpenPath}
+            onOpenPreview={onOpenPreview}
+            onRetry={onRetry}
+          />
+        ) : null}
       </div>
 
       <div className="border-t border-[#E5E7EB] px-4 py-3">
@@ -113,6 +179,7 @@ export default function ChatPane({
               type="button"
               onClick={() => setDraft(suggestion)}
               disabled={running}
+              data-testid="preset-chip"
               className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300 disabled:opacity-40"
             >
               {suggestion}
@@ -121,6 +188,30 @@ export default function ChatPane({
         </div>
 
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-2.5 shadow-sm">
+          {selectedElement ? (
+            <div
+              className="mb-2 flex items-center gap-2 rounded-lg bg-[#F5F4F0] px-2 py-1.5"
+              data-testid="visual-editor-bar"
+            >
+              <span className="text-[11px] font-medium text-neutral-500">Visual editor</span>
+              <span className="text-[11px] text-neutral-300">|</span>
+              <span
+                className="flex items-center gap-1 rounded-full border border-[#4F6BFF]/40 bg-[#EBF0FF] px-2 py-0.5 font-mono text-[10px] text-[#4F6BFF]"
+                data-testid="visual-editor-chip"
+              >
+                {selectedElement.tagName.toLowerCase()}
+                <button
+                  type="button"
+                  onClick={onClearSelection}
+                  title="Clear the selected element"
+                  data-testid="visual-editor-chip-close"
+                  className="ml-0.5 text-[11px] leading-none text-[#4F6BFF] hover:text-neutral-900"
+                >
+                  ×
+                </button>
+              </span>
+            </div>
+          ) : null}
           <textarea
             value={draft}
             data-testid="composer-input"
@@ -133,7 +224,11 @@ export default function ChatPane({
             }}
             rows={2}
             maxLength={4000}
-            placeholder="Ask the team to bring your idea to life"
+            placeholder={
+              selectedElement
+                ? 'Ask the team to modify the selected element...'
+                : 'Ask the team to bring your idea to life'
+            }
             className="w-full resize-none bg-transparent px-1 text-sm text-neutral-800 outline-none placeholder:text-neutral-400"
           />
           <div className="mt-1 flex items-center justify-between">
@@ -173,11 +268,13 @@ function MessageBlock({
   version,
   onOpenPath,
   onOpenPreview,
+  onRemix,
 }: {
   message: ChatMessage;
   version: VersionSummary | null;
   onOpenPath: (path: string) => void;
   onOpenPreview: () => void;
+  onRemix: (version: VersionSummary) => void;
 }) {
   if (message.role === 'system') {
     return (
@@ -238,9 +335,13 @@ function MessageBlock({
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-neutral-900">Version {version.number}</span>
             <span className="truncate text-[11px] text-neutral-500">{version.label}</span>
-            <div className="ml-auto">
-              <PlaceholderButton milestone="M3">Remix</PlaceholderButton>
-            </div>
+            <button
+              type="button"
+              onClick={() => onRemix(version)}
+              className="ml-auto rounded-full border border-[#4F6BFF]/40 bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#4F6BFF] hover:border-[#4F6BFF]"
+            >
+              Remix
+            </button>
           </div>
         </div>
       ) : null}
@@ -325,12 +426,15 @@ function LiveRunCard({
   run,
   onOpenPath,
   onOpenPreview,
+  onRetry,
 }: {
   run: RunView;
   onOpenPath: (path: string) => void;
   onOpenPreview: () => void;
+  onRetry: () => void;
 }) {
   const running = run.phase === 'running';
+  const failed = run.phase === 'failed';
   return (
     <article className="rounded-2xl border border-[#4F6BFF]/40 bg-white p-3">
       <header className="mb-2 flex items-center gap-2">
@@ -346,14 +450,36 @@ function LiveRunCard({
 
       <ActivityCard events={run.events} running={running} onOpenPath={onOpenPath} />
 
-      {!running ? (
+      {!running && !failed ? (
         <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
-          {run.phase === 'failed'
-            ? `Run failed: ${run.error ?? 'unknown error'}`
-            : run.phase === 'stopped'
-              ? 'Stopped by you — the stream was aborted client-side.'
-              : 'M1 mock stream finished: no files were written and no version was created (the real pipeline is M2).'}
+          {run.phase === 'stopped'
+            ? 'Stopped by you — the stream was aborted and no version was written.'
+            : 'Run finished — the new version is live in Preview.'}
         </p>
+      ) : null}
+
+      {failed ? (
+        <div
+          className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2.5"
+          data-testid="run-failure"
+        >
+          <p className="text-[11px] font-semibold text-red-800">This run failed.</p>
+          <p className="mt-1 break-words font-mono text-[10px] text-red-700" data-testid="run-failure-message">
+            {run.error ?? 'unknown error'}
+          </p>
+          <p className="mt-1 text-[11px] text-red-800">{failureHint(run.error)}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onRetry}
+              data-testid="run-retry"
+              className="rounded-full bg-[#4F6BFF] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#3B57E8]"
+            >
+              Retry
+            </button>
+            <span className="text-[10px] text-neutral-500">sends the same request again</span>
+          </div>
+        </div>
       ) : null}
 
       {!running ? (

@@ -25,10 +25,19 @@ export type RuntimeErrorPayload = {
   stack?: string;
 };
 
+export type SelectedElementPayload = {
+  selector: string;
+  tagName: string;
+  textContent?: string;
+  outerHTML?: string;
+};
+
 export type RunRequestBody = {
   prompt?: string;
   trigger?: RunTrigger;
   runtimeError?: RuntimeErrorPayload;
+  /** Required by the server when `trigger` is `visual_edit` (§2 P1.5). */
+  selectedElement?: SelectedElementPayload;
 };
 
 export type RunStreamHandlers = {

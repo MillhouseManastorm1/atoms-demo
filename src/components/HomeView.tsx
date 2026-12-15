@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { ProjectSummary } from '@/lib/types';
+import { PRESET_PROMPTS } from '@/lib/presets';
 
 /**
  * Home entry state (blueprint v4.1 §1.2.2): centred serif headline, one large
@@ -17,11 +18,7 @@ export type HomeViewProps = {
   onSend: (prompt: string) => void;
 };
 
-const EXAMPLES = [
-  'A quiet portfolio site for a photographer',
-  'A habit tracker with streaks and weekly review',
-  'A pricing page with three tiers and a FAQ',
-];
+const EXAMPLES = PRESET_PROMPTS;
 
 export default function HomeView({
   projects,

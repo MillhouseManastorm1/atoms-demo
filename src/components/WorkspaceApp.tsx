@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import ChatPane, { type LocalMessage, type RunView } from '@/components/chat/ChatPane';
+import ChatPane, {
+  type LocalMessage,
+  type RunView,
+  type SelectedElement,
+} from '@/components/chat/ChatPane';
 import HomeView from '@/components/HomeView';
 import { cx, Spinner } from '@/components/ui';
 import CodePane from '@/components/workspace/CodePane';
@@ -10,7 +14,7 @@ import VersionsPane from '@/components/workspace/VersionsPane';
 import * as api from '@/lib/client/api';
 import { ApiClientError } from '@/lib/client/api';
 import { localId } from '@/lib/client/id';
-import { streamRun, type RuntimeErrorPayload } from '@/lib/client/run-stream';
+import { streamRun, type RunRequestBody, type RuntimeErrorPayload } from '@/lib/client/run-stream';
 import type { ProjectDetail, ProjectSummary, RunEvent, VersionSummary } from '@/lib/types';
 
 /**
@@ -24,6 +28,9 @@ import type { ProjectDetail, ProjectSummary, RunEvent, VersionSummary } from '@/
 
 type Tab = 'preview' | 'code' | 'versions';
 type Status = 'loading' | 'ready' | 'error';
+
+/** One run request, kept verbatim so Retry can replay exactly this. */
+type RunRequest = RunRequestBody & { prompt: string };
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'preview', label: 'Preview' },
@@ -46,7 +53,10 @@ export default function WorkspaceApp() {
   const [busy, setBusy] = useState<'create' | 'delete' | null>(null);
   const [versionsBusy, setVersionsBusy] = useState<'restore' | 'remix' | null>(null);
   const [resolveState, setResolveState] = useState<ResolveState>({ kind: 'idle' });
+  const [selectedElement, setSelectedElement] = useState<SelectedElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  /** Exactly what was sent last, so Retry replays the same request. */
+  const lastRunRequestRef = useRef<RunRequest | null>(null);
 
   const running = run?.phase === 'running';
 
@@ -61,6 +71,7 @@ export default function WorkspaceApp() {
     setRun(null);
     setLocalMessages([]);
     setResolveState({ kind: 'idle' });
+    setSelectedElement(null);
     const next = await api.getProject(id);
     setDetail(next);
     setView('workspace');
@@ -97,37 +108,75 @@ export default function WorkspaceApp() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const handleSend = useCallback(
-    async (prompt: string) => {
+  /**
+   * One place that performs a run and reports it honestly.
+   *
+   * A `run.failed` event is a failure even though the HTTP stream stayed open —
+   * the server sent it after writing nothing — so it is read from the events and
+   * not inferred from the transport. `version.created` is the only event that
+   * makes a run a success.
+   */
+  const startRun = useCallback(
+    async (request: RunRequest, displayPrompt: string) => {
       if (!detail || running) return;
       const projectId = detail.project.id;
       const runId = localId('run');
+      lastRunRequestRef.current = request;
+      const isVisual = request.trigger === 'visual_edit';
 
       setView('workspace');
-      setLocalMessages((previous) => [...previous, { id: runId, content: prompt, at: Date.now() }]);
-      setRun({ id: runId, prompt, events: [], phase: 'running', startedAt: Date.now() });
+      setLocalMessages((previous) => [
+        ...previous,
+        { id: runId, content: displayPrompt, at: Date.now() },
+      ]);
+      setRun({ id: runId, prompt: displayPrompt, events: [], phase: 'running', startedAt: Date.now() });
       setTab('code');
 
       const controller = new AbortController();
       abortRef.current = controller;
       const events: RunEvent[] = [];
+      let committed = false;
 
       try {
-        await streamRun(projectId, prompt, controller.signal, {
+        await streamRun(projectId, request, controller.signal, {
           onEvent: (event) => {
             events.push(event);
             const snapshot = [...events];
             setRun((previous) =>
               previous && previous.id === runId ? { ...previous, events: snapshot } : previous,
             );
-            if (event.type === 'run.completed') setTab('preview');
+            if (event.type === 'version.created') committed = true;
+            if (event.type === 'version.created' || event.type === 'run.completed') setTab('preview');
           },
         });
-        setRun((previous) =>
-          previous && previous.id === runId && previous.phase === 'running'
-            ? { ...previous, phase: 'completed' }
-            : previous,
-        );
+
+        const failure = events.find((event) => event.type === 'run.failed');
+        const aborted = controller.signal.aborted || events.some((event) => event.type === 'run.aborted');
+
+        if (failure) {
+          const message = String(failure.message ?? 'The run failed.');
+          setRun((previous) =>
+            previous && previous.id === runId
+              ? {
+                  ...previous,
+                  phase: 'failed',
+                  error: message,
+                  errorCode: String(failure.code ?? ''),
+                }
+              : previous,
+          );
+        } else {
+          setRun((previous) =>
+            previous && previous.id === runId && previous.phase === 'running'
+              ? { ...previous, phase: aborted ? 'stopped' : 'completed' }
+              : previous,
+          );
+        }
+
+        // The chip belongs to the element the run just changed: once that change
+        // is committed it is stale, so it is dropped rather than left pointing at
+        // a selector that may no longer match.
+        if (isVisual && committed) setSelectedElement(null);
       } catch (err) {
         const aborted = controller.signal.aborted;
         setRun((previous) =>
@@ -136,6 +185,7 @@ export default function WorkspaceApp() {
                 ...previous,
                 phase: aborted ? 'stopped' : 'failed',
                 error: aborted || !(err instanceof Error) ? String(err) : err.message,
+                errorCode: err instanceof ApiClientError ? err.code : undefined,
               }
             : previous,
         );
@@ -152,6 +202,44 @@ export default function WorkspaceApp() {
     },
     [detail, refreshProjects, running],
   );
+
+  const handleSend = useCallback(
+    async (prompt: string) => {
+      if (!detail || running) return;
+      // With an element selected the same composer sends a `visual_edit` run;
+      // the chip is the only thing that decides the trigger (§2 P1.5).
+      const request: RunRequest = selectedElement
+        ? {
+            prompt,
+            trigger: 'visual_edit',
+            selectedElement: {
+              selector: selectedElement.selector,
+              tagName: selectedElement.tagName,
+              textContent: selectedElement.textContent.slice(0, 500),
+              outerHTML: selectedElement.outerHTML.slice(0, 2000),
+            },
+          }
+        : { prompt, trigger: 'prompt' };
+      await startRun(request, selectedElement ? `Visual edit · ${selectedElement.tagName}` : prompt);
+    },
+    [detail, running, selectedElement, startRun],
+  );
+
+  /** Retry replays the stored request verbatim; failures write no version. */
+  const handleRetry = useCallback(() => {
+    const request = lastRunRequestRef.current;
+    if (!request || running) return;
+    void startRun(request, request.prompt);
+  }, [running, startRun]);
+
+  const handleElementSelected = useCallback((element: SelectedElement) => {
+    setSelectedElement(element);
+    setNotice(`Selected <${element.tagName.toLowerCase()}> — describe the change you want`);
+  }, []);
+
+  const handleSelectionCleared = useCallback(() => {
+    setSelectedElement(null);
+  }, []);
 
   const handleStop = useCallback(() => {
     abortRef.current?.abort();
@@ -185,6 +273,11 @@ export default function WorkspaceApp() {
         phase: 'running',
         startedAt: Date.now(),
       });
+      lastRunRequestRef.current = {
+        trigger: 'resolve',
+        prompt: 'Fix the runtime error captured from the preview.',
+        runtimeError: error,
+      };
       setResolveState({ kind: 'running' });
       setTab('code');
 
@@ -304,6 +397,7 @@ export default function WorkspaceApp() {
         setRun(null);
         setLocalMessages([]);
         setResolveState({ kind: 'idle' });
+        setSelectedElement(null);
         setNotice(`Remixed Version ${version.number} into a new project (conversation cleared)`);
       } catch (err) {
         setNotice(err instanceof Error ? err.message : String(err));
@@ -471,8 +565,12 @@ export default function WorkspaceApp() {
                 localMessages={localMessages}
                 onSend={handleSend}
                 onStop={handleStop}
+                onRetry={handleRetry}
                 onOpenPath={openPath}
                 onOpenPreview={() => setTab('preview')}
+                onRemix={handleRemix}
+                selectedElement={selectedElement}
+                onClearSelection={handleSelectionCleared}
               />
             </div>
 
@@ -561,6 +659,8 @@ export default function WorkspaceApp() {
                   onFileOpen={openPath}
                   resolveState={resolveState}
                   onResolve={handleResolve}
+                  onElementSelected={handleElementSelected}
+                  onSelectionCleared={handleSelectionCleared}
                 />
               </div>
 

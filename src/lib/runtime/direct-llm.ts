@@ -152,7 +152,11 @@ export class DirectLlmRuntime implements AgentRuntime {
       }
       // The brief is a real artefact: it goes to the client, into the stored
       // message and into Alex's prompt.
-      const planText = brief.brief ?? brief.raw ?? '';
+      // Only a parsed brief may reach Alex (and the Plan card). A truncated
+      // planner answer used to be forwarded verbatim as "Mike's brief", which
+      // showed raw JSON in the UI and told Alex nothing; an absent brief is the
+      // honest state and Alex then works from the user's request alone.
+      const planText = brief.brief ?? '';
       if (planText.length > 0) emit({ type: 'plan', agent: 'Mike', text: planText });
       emit({ type: 'agent.switch', agent: 'Alex', role: 'Engineer' });
       const output = await this.streamEngineer(channel, input, emit, signal, usage, {
@@ -213,7 +217,12 @@ export class DirectLlmRuntime implements AgentRuntime {
       apiKey: channel.apiKey,
       model: channel.plannerModel,
       messages,
-      maxTokens: Math.min(channel.maxTokens, 1600),
+      // M4: 1600 cut Mike's brief mid-JSON on any rich request (measured: a
+      // showcase build produced a truncated `brief` plus a truncated
+      // `acceptanceChecklist`, so `extractJsonObject` failed and Alex received
+      // the raw JSON instead of a spec). The planner only writes prose, so the
+      // ceiling is raised — it is a cap, not a consumption.
+      maxTokens: Math.min(channel.maxTokens, 4000),
       temperature: channel.temperature,
       timeoutMs: channel.timeoutMs,
       signal,

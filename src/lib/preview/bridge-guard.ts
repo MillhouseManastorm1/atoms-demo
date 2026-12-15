@@ -63,6 +63,23 @@ const StorageSchema = z.object({
   value: z.string().max(100_000).optional(),
 });
 
+/** M4 §2 P1.5: the user picked one element for a targeted change. */
+const SelectionSchema = z.object({
+  ...Base,
+  type: z.literal('selection'),
+  selector: z.string().min(1).max(500),
+  tagName: z.string().min(1).max(64),
+  textContent: z.string().max(4000),
+  outerHTML: z.string().max(20_000),
+});
+
+/** Select Element mode was switched on or off inside the frame (incl. Escape). */
+const SelectionModeSchema = z.object({
+  ...Base,
+  type: z.literal('selection-mode'),
+  enabled: z.boolean(),
+});
+
 export const BridgeMessageSchema = z.discriminatedUnion('type', [
   ConsoleSchema,
   ErrorSchema,
@@ -70,6 +87,8 @@ export const BridgeMessageSchema = z.discriminatedUnion('type', [
   ReadySchema,
   LoadedSchema,
   StorageSchema,
+  SelectionSchema,
+  SelectionModeSchema,
 ]);
 
 export type BridgeMessage = z.infer<typeof BridgeMessageSchema>;

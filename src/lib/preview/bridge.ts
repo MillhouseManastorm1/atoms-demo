@@ -160,6 +160,156 @@ export function buildBridgeScript(config: BridgeConfig): string {
     post({ type: "ready", href: String(location.href) });
   }
 
+  // --- Select Element mode (blueprint v4.1 §2 P1.5, downgraded to a chip) ----
+  // Hover highlights, click captures a DOM summary and posts it to the parent;
+  // the parent turns the summary into a closable chip above the composer. The
+  // iframe never draws its own overlay outside its own document, and no
+  // coordinates are exchanged.
+  var pick = { on: false, hovered: null, saved: null };
+
+  function restoreHighlight() {
+    if (pick.hovered && pick.saved) {
+      try {
+        pick.hovered.style.outline = pick.saved.outline;
+        pick.hovered.style.outlineOffset = pick.saved.offset;
+      } catch (err) {
+        /* the node went away: nothing to restore */
+      }
+    }
+    pick.hovered = null;
+    pick.saved = null;
+  }
+
+  function highlight(el) {
+    if (pick.hovered === el) return;
+    restoreHighlight();
+    if (!el) return;
+    pick.hovered = el;
+    pick.saved = { outline: el.style.outline || "", offset: el.style.outlineOffset || "" };
+    try {
+      el.style.outline = "2px solid #4F6BFF";
+      el.style.outlineOffset = "-2px";
+    } catch (err) {
+      /* read-only node */
+    }
+  }
+
+  function selectorFor(el) {
+    var parts = [];
+    var node = el;
+    var depth = 0;
+    while (node && node.nodeType === 1 && node !== document.documentElement && depth < 6) {
+      depth += 1;
+      var part = node.tagName.toLowerCase();
+      if (node.id) {
+        parts.unshift(part + "#" + node.id);
+        break;
+      }
+      var parent = node.parentElement;
+      if (parent) {
+        var sameTag = 0;
+        var index = 0;
+        for (var i = 0; i < parent.children.length; i += 1) {
+          var child = parent.children[i];
+          if (child.tagName === node.tagName) {
+            sameTag += 1;
+            if (child === node) index = sameTag;
+          }
+        }
+        if (sameTag > 1) part += ":nth-of-type(" + index + ")";
+      }
+      parts.unshift(part);
+      node = node.parentElement;
+    }
+    var selector = parts.join(" > ");
+    return selector.length > 300 ? selector.slice(selector.length - 300) : selector;
+  }
+
+  function summarise(el) {
+    var text = "";
+    try {
+      text = (el.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 300);
+    } catch (err) {
+      text = "";
+    }
+    var html = "";
+    try {
+      html = el.outerHTML || "";
+    } catch (err) {
+      html = "";
+    }
+    return {
+      selector: selectorFor(el),
+      tagName: el.tagName ? el.tagName.toLowerCase() : "unknown",
+      textContent: text,
+      outerHTML: html.slice(0, 2000)
+    };
+  }
+
+  function setPick(on) {
+    if (pick.on === on) return;
+    pick.on = on;
+    restoreHighlight();
+    if (on) {
+      document.documentElement.style.cursor = "crosshair";
+    } else {
+      document.documentElement.style.cursor = "";
+    }
+    post({ type: "selection-mode", enabled: on });
+  }
+
+  document.addEventListener(
+    "mouseover",
+    function (event) {
+      if (!pick.on) return;
+      var target = event.target;
+      if (!target || target.nodeType !== 1) return;
+      if (target === document.documentElement || target === document.body) return;
+      highlight(target);
+    },
+    true
+  );
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      if (!pick.on) return;
+      var target = event.target;
+      if (!target || target.nodeType !== 1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      var summary = summarise(target);
+      setPick(false);
+      post({
+        type: "selection",
+        selector: summary.selector,
+        tagName: summary.tagName,
+        textContent: summary.textContent,
+        outerHTML: summary.outerHTML
+      });
+    },
+    true
+  );
+
+  document.addEventListener(
+    "keydown",
+    function (event) {
+      if (pick.on && (event.key === "Escape" || event.keyCode === 27)) {
+        event.preventDefault();
+        setPick(false);
+      }
+    },
+    true
+  );
+
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (!data || typeof data !== "object" || data.type !== "atoms.select") return;
+    if (event.source !== parent) return;
+    if (data.token !== TOKEN) return;
+    setPick(data.enabled === true);
+  });
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", announceReady);
   } else {
