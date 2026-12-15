@@ -1,0 +1,12 @@
+ workspaces | projects | versions | messages 
+------------+----------+----------+----------
+         28 |       56 |       96 |      224
+(1 row)
+
+                id                 |          project_id           | number | source 
+-----------------------------------+-------------------------------+--------+--------
+ p_w1d286bdd3a3_lumen-roasters__v3 | p_w1d286bdd3a3_lumen-roasters |      3 | manual
+ p_wa8ee8c3c451_lumen-roasters__v3 | p_wa8ee8c3c451_lumen-roasters |      3 | manual
+ p_w82b89f41d90_lumen-roasters__v3 | p_w82b89f41d90_lumen-roasters |      3 | manual
+(3 rows)
+

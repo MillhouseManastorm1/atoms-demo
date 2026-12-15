@@ -1,0 +1,72 @@
+
+=== GATE 3a — POST /api/bootstrap issues an HttpOnly, SameSite=Lax cookie ===
+status: 200 | issuedToken: true | seeded: true
+Set-Cookie flags: Path=/ | Max-Age=31536000 | Expires=Wed, 15 Dec 2027 17:33:33 GMT | HttpOnly | SameSite=Lax
+body keys: workspaceId,issuedToken,seeded,projects,activeProjectId
+token echoed in body? false
+
+=== GATE 2 — bootstrap idempotency (same cookie, 3 POSTs total) ===
+#1: issuedToken=true seeded=true projects=2 ids=crash-lab,lumen-roasters
+#2: issuedToken=false seeded=false projects=2 ids=crash-lab,lumen-roasters
+#3: issuedToken=false seeded=false projects=2 ids=crash-lab,lumen-roasters
+project ids stable across calls: true
+
+=== Workspace A — GET /api/projects ===
+status: 200 | limit: 15 | projects: Crash Lab — runtime error fixture (v1, crash-lab) ; Lumen Roasters (v2, lumen-roasters)
+
+=== GATE 1 — second anonymous workspace B, isolated project list ===
+B status: 200 | projects: Crash Lab — runtime error fixture,Lumen Roasters
+A workspaceId: w_1d286bdd-3a37-4a80-90eb-2a4c5b22cd3c
+B workspaceId: w_0599422d-024f-4649-a581-c6f44b6492ff
+workspaces differ: true
+A cookie == B cookie: false
+
+Target: A-owned project p_w1d286bdd3a3_lumen-roasters (Lumen Roasters)
+
+=== GATE 1a — B cookie reads A project (GET /api/projects/<A id>) ===
+status: 404 | error code: NOT_FOUND
+
+=== GATE 1b — B cookie deletes A project (DELETE /api/projects/<A id>) ===
+status: 404 | error code: NOT_FOUND
+
+=== GATE 1c — A project still exists after the cross-workspace delete attempt ===
+status: 200 | title: Lumen Roasters
+
+=== GATE 3b — no cookie / bare x-workspace-id header are NOT credentials ===
+no cookie GET /api/projects status: 401
+bare x-workspace-id header status: 401
+A cookie + forged x-workspace-id -> project count: 2 (A sees its own projects only)
+
+=== GATE 8 — GET /api/projects/:id returns the real diff of current vs previous version ===
+version: v2 source: seed
+versions: v1(seed) -> v2(seed)
+files: app.js, index.html, styles.css
+diff: {"from":{"id":"p_w1d286bdd3a3_lumen-roasters__v1","number":1},"to":{"id":"p_w1d286bdd3a3_lumen-roasters__v2","number":2},"files":["app.js:modified(+39/-5)","index.html:modified(+19/-0)","styles.css:modified(+27/-0)"],"additions":85,"deletions":5}
+messages: system, user, assistant/Alex, user, assistant/Alex
+seeded v1->v2 patch mentions the new section: true
+seeded diff file statuses: app.js:modified, index.html:modified, styles.css:modified
+
+=== GATE 4 — manual save creates Version N+1 (source: manual) ===
+status: 200 | new version: v3 | source: manual | label: Manual edit · Version 3
+diff vs previous: index.html:modified(+2/-1)
+GATE 8 — server diff === locally recomputed diff of the same two snapshots: true
+detail now: currentVersion = v3 | editingVersion = true
+files contain marker: true
+diff from v2 -> v3: index.html
+patch body:
+@@ -78,5 +78,6 @@
+     </footer>
+ 
+     <script src="app.js"></script>
+-  </body>
++    <!-- M1 manual save marker 1797356014975 -->
++</body>
+ </html>
+
+=== GATE 6 — persistence: re-reading the project returns messages, versions, current files ===
+messages: 5 | versions: 3 | files: 3 | version: v3
+
+=== Project limit constant + create/delete round trip ===
+POST /api/projects status: 201 | id: p_9104cef0-698d-407d-9d81-e7e4930ee333 | v1 source: seed
+DELETE status: 200 | deleted: p_9104cef0-698d-407d-9d81-e7e4930ee333
+GET deleted project status: 404 | code: NOT_FOUND

@@ -1,0 +1,56 @@
+
+=== Send a prompt and follow the run ===
+{"clicked":true}
+{
+  "pill": true,
+  "activeTab": "code",
+  "accentRing": true,
+  "stopButton": true,
+  "workingProcess": true,
+  "writeRows": 1,
+  "localPromptTagged": true
+}
+[PASS] Following agents pill lights up while the stream is open
+[PASS] right workspace gets the 2px accent ring
+[PASS] auto-followed the Code tab while files stream
+[PASS] composer shows the black Stop button
+[PASS] activity card shows Working Process + real Write file rows — 1 write rows
+[PASS] local prompt is labelled as not persisted
+
+=== Wait for run.completed (mock stream ~16s) ===
+{
+  "activeTab": "preview",
+  "keepAlive": "1",
+  "completedRow": true,
+  "noPill": true,
+  "versionUnchanged": "v2 · 3 files"
+}
+[PASS] auto-switched to Preview on completion
+[PASS] activity card shows the completed run + heartbeat count — keep-alive ×1
+[PASS] pill cleared when the run ended
+[PASS] no version was created by the mock stream (M1 boundary) — v2 · 3 files
+
+=== Stop aborts the stream ===
+{
+  "stoppedText": true,
+  "pillGone": true,
+  "sendBackToArrow": true
+}
+[PASS] Stop aborts the run and shows the stopped state
+[PASS] Stop clears the following state and restores the send button
+
+=== SUMMARY ===
+PASS  Following agents pill lights up while the stream is open
+PASS  right workspace gets the 2px accent ring
+PASS  auto-followed the Code tab while files stream
+PASS  composer shows the black Stop button
+PASS  activity card shows Working Process + real Write file rows
+PASS  local prompt is labelled as not persisted
+PASS  auto-switched to Preview on completion
+PASS  activity card shows the completed run + heartbeat count
+PASS  pill cleared when the run ended
+PASS  no version was created by the mock stream (M1 boundary)
+PASS  Stop aborts the run and shows the stopped state
+PASS  Stop clears the following state and restores the send button
+
+12/12 checks passed

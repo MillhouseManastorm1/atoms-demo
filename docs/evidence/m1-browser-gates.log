@@ -1,0 +1,150 @@
+
+=== Load the workbench (real bootstrap + cookie) ===
+{
+  "title": "Atoms Demo · Workbench",
+  "projects": [
+    "Crash Lab — runtime error fixture",
+    "Lumen Roasters"
+  ],
+  "tabs": [
+    "Preview",
+    "Code",
+    "Versions"
+  ],
+  "currentVersion": "v2 · 3 files",
+  "chatMessages": 5,
+  "assistantMessages": 2,
+  "sandbox": "allow-scripts allow-forms allow-modals",
+  "allowsSameOrigin": false,
+  "leftColumnWidth": "390.635px 637.354px"
+}
+[PASS] dual-column workspace mounted with two seed projects
+[PASS] iframe sandbox has no allow-same-origin — allow-scripts allow-forms allow-modals
+
+=== GATE 7a — srcDoc CSP is the first <head> child + bridge token per render ===
+head slice:
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none';">
+  <script data-atoms-bridge="1">(function () {
+    "use strict";
+    var TOKEN = "a443b082219f5acef8ae2b2be9165a011d19";
+    var PROJECT_ID = "p_wa8ee8c3c451_lumen-roasters";
+    var SEED = {"local
+policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none';
+inlined: styles.css, app.js
+external http refs: []
+[PASS] CSP meta injected as first head child
+[PASS] CSP policy text matches §4.3
+[PASS] Runtime Bridge injected before business scripts
+[PASS] no external http(s) asset references remain
+
+=== GATE 7b — forged postMessage must be rejected (wrong token / wrong origin / wrong source) ===
+CONSOLE
+bridge 2 accepted / 3 rejected
+clear
+
+bridge reject [token] bridge token mismatch
+
+bridge reject [origin] unexpected origin: https://evil.example
+
+bridge reject [source] message source is not this preview iframe
+
+(no console output)
+reject lines: ["bridge reject [token] bridge token mismatch","bridge reject [origin] unexpected origin: https://evil.example","bridge reject [source] message source is not this preview iframe"]
+[PASS] 48-hex bridge token per render
+[PASS] wrong token rejected
+[PASS] wrong origin rejected
+[PASS] wrong source rejected
+[PASS] accepted messages still counted
+
+=== GATE 5 — genuine runtime error captured from the crash-lab fixture ===
+console panel:
+CONSOLE
+bridge 3 accepted / 0 rejected
+clear
+
+✕ Uncaught TypeError: Cannot read properties of null (reading 'addEventListener') (about:srcdoc:265:10)
+issue report:
+Issue Report
+
+12:31:48 AM
+
+Uncaught TypeError: Cannot read properties of null (reading 'addEventListener') (about:srcdoc:265:10)
+
+stack trace
+ResolveM3
+[PASS] console captured the real TypeError
+[PASS] capture carries a real engine location (about:srcdoc:line:col)
+[PASS] Issue Report card shows the captured error
+
+=== GATE 4 — Code panel edit + Save creates a new version and re-renders the preview ===
+{
+  "projectTitle": "Lumen Roasters",
+  "beforeVersion": "v2 · 3 files",
+  "beforeSrcdocHasMarker": false,
+  "markerVisibleInEditor": true,
+  "dirtyIndicator": true,
+  "saveEnabled": true
+}
+after save: {
+  "currentVersion": "v3 · 3 files",
+  "srcdocHasMarker": true,
+  "toast": "Saved Version 3 · source: manual"
+}
+versions tab:
+«
+Crash Lab — runtime error fixture
+Lumen Roasters
+↺
+Preview
+Code
+Versions
+v3 · 3 files
+[PASS] editing the file marked the panel dirty and Save produced Version N+1 — v2 · 3 files -> v3 · 3 files
+[PASS] preview srcDoc re-rendered with the edited content
+
+=== GATE 6 — reload keeps projects, messages, versions and the current files ===
+before reload: {
+  "messages": 5,
+  "version": "v3 · 3 files",
+  "srcdocHasMarker": true,
+  "chatHead": "Seed fixture · This project is a curated static snapshot shipped with the demo for milestone M1. Model-generated projects arrive in M4; the run stream you can t"
+}
+after  reload: {
+  "messages": 5,
+  "version": "v3 · 3 files",
+  "srcdocHasMarker": true,
+  "chatHead": "Seed fixture · This project is a curated static snapshot shipped with the demo for milestone M1. Model-generated projects arrive in M4; the run stream you can t",
+  "projects": [
+    "Lumen Roasters",
+    "Crash Lab — runtime error fixture"
+  ]
+}
+[PASS] same message count after reload — 5 -> 5
+[PASS] same current version after reload
+[PASS] manual edit survived the reload
+[PASS] project list intact
+
+=== SUMMARY ===
+PASS  dual-column workspace mounted with two seed projects
+PASS  iframe sandbox has no allow-same-origin
+PASS  CSP meta injected as first head child
+PASS  CSP policy text matches §4.3
+PASS  Runtime Bridge injected before business scripts
+PASS  no external http(s) asset references remain
+PASS  48-hex bridge token per render
+PASS  wrong token rejected
+PASS  wrong origin rejected
+PASS  wrong source rejected
+PASS  accepted messages still counted
+PASS  console captured the real TypeError
+PASS  capture carries a real engine location (about:srcdoc:line:col)
+PASS  Issue Report card shows the captured error
+PASS  editing the file marked the panel dirty and Save produced Version N+1
+PASS  preview srcDoc re-rendered with the edited content
+PASS  same message count after reload
+PASS  same current version after reload
+PASS  manual edit survived the reload
+PASS  project list intact
+
+20/20 checks passed

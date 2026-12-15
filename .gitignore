@@ -28,6 +28,8 @@ _private/
 
 # logs / os noise
 *.log
+# …except the committed M1 gate evidence logs
+!docs/evidence/*.log
 npm-debug.log*
 .DS_Store
 Thumbs.db

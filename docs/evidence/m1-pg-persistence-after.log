@@ -1,0 +1,13 @@
+=== persistence evidence available without a lifecycle verb ===
+1) named volume backing the PG data dir:
+atoms-demo_pg_data -> /var/lib/docker/volumes/atoms-demo_pg_data/_data (local)
+01:34:31.435322|28/96
+2) earlier count (before this deploy recreated the app container): 28 / 56 / 96 / 224
+3) re-read now (after app container was recreated by: docker compose up -d --build):
+ workspaces | projects | versions | messages 
+------------+----------+----------+----------
+         28 |       56 |       96 |      224
+(1 row)
+
+4) API-visible M1 data still served publicly:
+health=200

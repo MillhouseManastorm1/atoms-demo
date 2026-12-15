@@ -1,0 +1,6 @@
+=== public NDJSON stream (POST /api/projects/<id>/runs) ===
+elapsed_ms=16355
+events=17
+heartbeat=1
+first={"type":"run.started","runId":"2a735c08-845d-42de-adf9-7bfe9facb92c","projectId":"p_w0000000000_demo","mode":"mock","requestId":"7e9b03c8-0326-431a-a128-23c1476d13e7","startedAt":"2026-12-15T17:33:46.552Z","note":"M0 mock runtime: real stream, no LLM call, no DB write"}
+last={"type":"run.completed","runId":"2a735c08-845d-42de-adf9-7bfe9facb92c","projectId":"p_w0000000000_demo","durationMs":16022,"mock":true,"note":"M0 placeholder: no version created, no DB write"}
