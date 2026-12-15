@@ -91,3 +91,30 @@ tarball was extracted on the host, and the image was rebuilt from it immediately
 afterwards (image id changed from `0c7241d0…` to `cc7ebe51…`). M5 itself touched
 only `README.md`, `docs/evidence/**` and `scripts/m5-*` — none of which is imported
 by the running server — so the deployed behaviour is the M4-reviewed behaviour.
+
+## 7. Provenance addendum (added after the pre-publication history rewrite)
+
+The commit named above as `a3ff228` no longer resolves. Before this repository was
+published, the three M5 commits were squashed into `968cf78` to remove a hard-coded
+mask list that carried the owner's own name and phone number into the tree — the
+finding recorded in the PM review of this card and in `m5-secret-audit.log` §3b.
+
+This does not change what is deployed, and the difference is checkable:
+
+```
+$ git diff --name-only 3575bc9..968cf78      # M4 tip -> rewritten M5 head
+docs/evidence/...   (17 files)
+scripts/...         (4 files)
+README.md
+```
+
+No `src/`, no `package.json`, no `Dockerfile`, no compose file, no Next/TS config:
+the rewrite touched only documentation, evidence and tooling, which §6 already
+establishes the running server does not import. The image built here (`cc7ebe51…`)
+still runs the M4-reviewed application code.
+
+The 220-entry tarball sha256 above remains the receipt for exactly that archive.
+Re-cutting a tarball at the rewritten head yields a different archive (M5 evidence
+files were added after that build), which is expected and is not drift in what is
+deployed. Container id, image id and health output above were not edited.
+
