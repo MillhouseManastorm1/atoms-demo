@@ -1,0 +1,87 @@
+# M5 republication receipt — fresh object store before going public
+
+```
+# at:         2026-12-15T23:19Z (workstation clock, UTC)
+# repo:       F:\hand\技术文档\temp\demo  ->  MillhouseManastorm1/atoms-demo (NEW repository)
+# prior:      docs/evidence/m5-publication.log (history rewrite + force-push, residual §6)
+# authorisation: card t_473c447a; controller already acted on publication (see timeline)
+```
+
+## 1. Why this receipt exists
+
+The history rewrite (m5-publication.log) removed personal data from the *reachable*
+history, but GitHub kept the three pre-rewrite commits in the old repository's object
+store, reachable by direct sha. A force-push does not purge server-side objects.
+The clean close recommended there — **delete and recreate the repository** — is what
+this receipt records.
+
+## 2. Timeline (all UTC, workstation clock)
+
+```
+23:09:59Z  force-push of the rewritten history completed; remote master = ca67945
+           (m5-publication.log §7)
+~23:10Z    controller-side probes: the three pre-rewrite shas still returned HTTP 200
+           on the old repository (authenticated) — residual confirmed, re-measured
+23:15:54Z  the repository was flipped PUBLIC (repo metadata: private:false,
+           pushed_at 23:15:54Z) while the residual was still open
+23:16Z     PAT delete attempt -> 403 "Must have admin rights to Repository"
+           (the token carries repo scope only; delete_repo is a separate scope)
+23:17Z     mitigation: repository renamed atoms-demo -> m5-rewrite-prior (frees the
+           name, breaks nothing), then flipped back to PRIVATE. Anonymous probes
+           returned 404 immediately after the revert. Public exposure window:
+           from 23:15:54Z until the revert, on the order of minutes.
+23:18Z     new PRIVATE repository MillhouseManastorm1/atoms-demo created (HTTP 201,
+           auto_init false); local master (ca67945) pushed; remote URL restored to
+           the credential-free form; token confirmed absent from .git/config
+23:18Z     verification of the NEW repository (see §3): old shas absent
+23:19Z     this receipt committed and pushed; only then the repository made public
+```
+
+**Disclosure — the public window.** For the minutes between the flip to public and
+the revert, the repository was world-readable while the old object store still
+served the pre-rewrite commits, and `docs/evidence/m5-deploy.log` in the public tree
+names one of those shas (`a3ff228`). So the PII-bearing commit was, in principle,
+fetchable by anyone who read the deploy log during that window. The repository was
+minutes old, had no forks/stars/watchers, and no ref pointed at the dangling
+commits — the practical exposure is a sha that had to be read from the tree in a
+minutes-wide window. It is recorded here because "no exposure" would be a false
+claim; the revert was measured (anonymous 404) immediately after it ran.
+
+## 3. The new repository, verified
+
+A fresh repository has a fresh object store: nothing pre-rewrite can survive in it.
+
+```
+GET /repos/MillhouseManastorm1/atoms-demo/git/ref/heads/master
+    -> ca67945964de12dd5b6406ea4df778a8d5d4f386   (identical to local HEAD)
+GET .../commits/ca67945          (short-sha resolution sanity)   -> 200
+GET .../commits/<3 pre-rewrite shas> (x2 retries, minutes apart) -> 422
+    "No commit found for SHA" on the NEW repository — expected, fresh store
+GET .../commits/<3 pre-rewrite shas> on m5-rewrite-prior (old repo) -> 422
+    GitHub has already garbage-collected the dangling objects there as well
+anonymous GET /repos/.../atoms-demo before publication            -> 404
+push: "* [new branch] master -> master", remote URL restored, token grep in
+      .git/config -> 0
+```
+
+## 4. Leftovers and their owners
+
+| item | state | action |
+|---|---|---|
+| m5-rewrite-prior (old repo) | private; old objects GC'd (422); content duplicate of atoms-demo@ca67945 | no security urgency left; owner should delete it via the web UI (Settings → Danger Zone) — the PAT cannot (403, no delete_repo) |
+| AtomsDemo (empty, public, created 2026-12-15T10:04Z, default branch main, 0 commits) | unrelated empty repo on the same account | owner's call; not part of this card |
+| public link http://119.28.7.15 | untouched by any of this — the rewrite and republication touch no build input | verified again at publication time in the card |
+
+## 5. Decision record
+
+- Recreate-over-wait: waiting for GitHub's garbage collector has unbounded latency
+  and had already half-happened unpredictably; a fresh store closes the residual
+  deterministically. Chosen.
+- Rename before create: the PAT cannot delete (403), but rename is inside repo
+  scope — renaming the old repo freed `atoms-demo` so the fresh repository could
+  take the exact name the deliverables reference. Chosen over changing the
+  deliverable URL.
+- Flip to public only after: push verified (§3), receipt committed, old-sha probes
+  absent on the new store. The flip itself repeats the controller's own act of
+  23:15:54Z, now executed against a store that cannot contain the pre-rewrite
+  objects.
