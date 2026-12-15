@@ -1,0 +1,83 @@
+# M4 browser gate — phase=seed — 2026-12-15T21:03:06.959Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Showcase project (what a reviewer lands on) ===
+      preview mounted after 2ms
+      project=Crewboard 2026 — internal talk tracker projects=2 version=v3 · 3 files messages=4
+PASS  workspace opens on the Crewboard showcase — Crewboard 2026 — internal talk tracker
+PASS  two seed projects are listed — 2
+PASS  the showcase opens on the generated version — v3 · 3 files
+PASS  the seeded conversation is rendered — 4 message blocks
+PASS  three preset chips are rendered — Add a dark mode toggle that remembers the choice | Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them | Add an Export panel that shows all talks as JSON in a read-only textarea
+FAIL  the preview runs the generated document — no about:srcdoc frame
+
+=== Code + Diff of the showcase ===
+PASS  the Code tab shows an editor — 1 editor(s)
+      diff: v2 → v3 · 3 file(s) · +21 / −6
+PASS  the server-computed diff is shown — v2 → v3 · 3 file(s) · +21 / −6
+
+=== RESULT: 1 FAILED (7 checks) ===
+# M4 browser gate — phase=seed — 2026-12-15T21:04:28.418Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Showcase project (what a reviewer lands on) ===
+      preview mounted after 19ms
+      project=Crewboard 2026 — internal talk tracker projects=2 version=v3 · 3 files messages=4
+PASS  workspace opens on the Crewboard showcase — Crewboard 2026 — internal talk tracker
+PASS  two seed projects are listed — 2
+PASS  the showcase opens on the generated version — v3 · 3 files
+PASS  the seeded conversation is rendered — 4 message blocks
+PASS  three preset chips are rendered — Add a dark mode toggle that remembers the choice | Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them | Add an Export panel that shows all talks as JSON in a read-only textarea
+FAIL  the preview handshake completed (bridge ready) — toolbar shows "preview ready"
+PASS  the generated app raised no runtime error — no Issue Report card
+ABORT  expected exactly 1 srcdoc iframe target, found 2
+
+=== RESULT: 2 FAILED (6 checks) ===
+# M4 browser gate — phase=seed — 2026-12-15T21:04:47.822Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Showcase project (what a reviewer lands on) ===
+# M4 browser gate — phase=seed — 2026-12-15T21:04:57.633Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Showcase project (what a reviewer lands on) ===
+      preview mounted after 265ms
+      project=Crewboard 2026 — internal talk tracker projects=2 version=v3 · 3 files messages=4
+PASS  workspace opens on the Crewboard showcase — Crewboard 2026 — internal talk tracker
+PASS  two seed projects are listed — 2
+PASS  the showcase opens on the generated version — v3 · 3 files
+PASS  the seeded conversation is rendered — 4 message blocks
+PASS  three preset chips are rendered — Add a dark mode toggle that remembers the choice | Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them | Add an Export panel that shows all talks as JSON in a read-only textarea
+PASS  the preview handshake completed (bridge ready) — toolbar shows "preview ready"
+PASS  the generated app raised no runtime error — no Issue Report card
+      preview title="Crewboard 2026" cards=5 buttons=5
+      preview body="Crewboard 2026 14 May 2026 INTERNAL TALKS 5 CONFIRMED 1 MINUTES 115 All Idea Drafted Rehearsed Confirmed counts talks marked Rehearsed. Click a card, or press E"
+PASS  the generated app renders its talk cards — 5 card(s)
+PASS  the generated app shows its event name — Crewboard 2026 14 May 2026 INTERNAL TALKS 5 CONFIRMED 1 MINUTES 115 All Idea Dra
+
+=== Code + Diff of the showcase ===
+PASS  the Code tab shows an editor — 1 editor(s)
+      diff: v2 → v3 · 3 file(s) · +21 / −6
+PASS  the server-computed diff is shown — v2 → v3 · 3 file(s) · +21 / −6
+
+=== RESULT: ALL PASS (11 checks) ===
+# M4 browser gate — phase=seed — 2026-12-15T21:05:49.625Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Showcase project (what a reviewer lands on) ===
+      window is now 1275x646 CSS px
+      preview mounted after 17ms
+      project=Crewboard 2026 — internal talk tracker projects=2 version=v3 · 3 files messages=4
+PASS  workspace opens on the Crewboard showcase — Crewboard 2026 — internal talk tracker
+PASS  two seed projects are listed — 2
+PASS  the showcase opens on the generated version — v3 · 3 files
+PASS  the seeded conversation is rendered — 4 message blocks
+PASS  three preset chips are rendered — Add a dark mode toggle that remembers the choice | Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them | Add an Export panel that shows all talks as JSON in a read-only textarea
+PASS  the preview handshake completed (bridge ready) — toolbar shows "preview ready"
+PASS  the generated app raised no runtime error — no Issue Report card
+      preview title="Crewboard 2026" cards=5 buttons=5
+      preview body="Crewboard 2026 14 May 2026 INTERNAL TALKS 5 CONFIRMED 1 MINUTES 115 All Idea Drafted Rehearsed Confirmed counts talks marked Rehearsed. Click a card, or press E"
+PASS  the generated app renders its talk cards — 5 card(s)
+PASS  the generated app shows its event name — Crewboard 2026 14 May 2026 INTERNAL TALKS 5 CONFIRMED 1 MINUTES 115 All Idea Dra
+
+=== Code + Diff of the showcase ===
+PASS  the Code tab shows an editor — 1 editor(s)
+      diff: v2 → v3 · 3 file(s) · +21 / −6
+PASS  the server-computed diff is shown — v2 → v3 · 3 file(s) · +21 / −6
+
+=== RESULT: ALL PASS (11 checks) ===

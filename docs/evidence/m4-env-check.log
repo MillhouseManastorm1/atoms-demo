@@ -1,0 +1,19 @@
+# M4 environment check — 2026-12-16T04:28:25+07:00
+# command 1: curl -s http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0-m0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":4,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":809,"timestamp":"2026-12-15T21:28:25.096Z","requestId":"6ff9a8b5-ce02-490f-a781-98cfa8c17cda"}
+# command 2: ssh ubuntu@119.28.7.15 'hostname; cut -d= -f1 .env; grep -E "^(LLM_MODEL|LLM_MAX_TOKENS|LLM_TIMEOUT_MS|MOCK_LLM|AGENT_RUNTIME|LLM_PROVIDER_ALIAS)=" .env'
+VM-0-6-ubuntu
+--- .env key names (values withheld) ---
+NODE_ENV DATABASE_URL POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB MOCK_LLM LLM_BASE_URL LLM_API_KEY LLM_MODEL GLOBAL_LLM_ENABLED GLOBAL_MAX_CONCURRENT_RUNS GLOBAL_DAILY_TOKEN_LIMIT APP_PUBLIC_URL AUTO_MIGRATE MIGRATIONS_DIR MOCK_RUN_DURATION_MS AGENT_RUNTIME LLM_PROVIDER_ALIAS LLM_PLANNER_MODEL LLM_CODER_MODEL LLM_MAX_TOKENS LLM_TEMPERATURE LLM_TIMEOUT_MS RUN_RATE_LIMIT_PER_HOUR RESOLVE_FAILURE_THRESHOLD 
+--- non-secret knobs ---
+MOCK_LLM=0
+LLM_MODEL=deepseek-v4.1-flash
+AGENT_RUNTIME=direct
+LLM_PROVIDER_ALIAS=opencode-go-2
+LLM_MAX_TOKENS=16384
+LLM_TIMEOUT_MS=120000
+--- containers ---
+atoms-demo-app-1 Up 13 minutes (healthy)
+atoms-demo-caddy-1 Up 5 hours
+atoms-demo-postgres-1 Up 4 hours (healthy)
+# note: .env carries LLM_API_KEY and POSTGRES_PASSWORD; only key NAMES are printed, never values.

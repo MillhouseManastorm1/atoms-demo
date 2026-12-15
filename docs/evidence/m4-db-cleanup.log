@@ -1,0 +1,48 @@
+# cleaned_at: 2026-12-16T05:12:38+08:00
+# host: VM-0-6-ubuntu
+BEFORE 17|41|88|153
+--- survey (projects per seed key) ---
+(none: created by a gate)|7
+crash-lab|17
+crewboard|13
+lumen-roasters|4
+--- survey (workspaces to delete) ---
+w_19829035-e6cf-4ca9-84d7-b43a6a8d3654
+w_3037917d-9a56-4779-8fed-0496d6807add
+w_35c2433b-cd7e-460f-b280-60c4ee961d60
+w_3acda2dc-eef3-4f3c-90b1-b42b2fc3f7bb
+w_3cdf74e8-f30d-4d55-b06d-f6715e7eb92b
+w_50fe9c9d-96db-4577-953e-ef85f0b427d3
+w_5ed7bb69-35dc-42cc-9953-305928b32766
+w_67a1adef-2846-46cf-a558-b94f8f1a3b93
+w_78791628-2f5a-4682-b25c-3802bb628683
+w_96718572-b853-4c45-943d-78bc7af7f9a7
+w_ab4df924-ebb8-4f37-86f5-f7dfcd0dae48
+w_b5e0b2af-cfda-4af8-9909-9b7f76c81d09
+w_ba26829a-12b4-4e4f-a1a7-5927b545d09f
+w_d6356af1-a7e4-408b-9a46-50078b68f495
+w_d6fe1253-f903-4362-989f-8627ad45a9da
+w_dfc31aae-da65-4eba-aa8e-65d58ea70e6e
+w_e3fb4147-6200-4543-9894-c284c57d489a
+--- delete ---
+deleted w_35c2433b-cd7e-460f-b280-60c4ee961d60
+deleted w_3cdf74e8-f30d-4d55-b06d-f6715e7eb92b
+deleted w_ab4df924-ebb8-4f37-86f5-f7dfcd0dae48
+deleted w_b5e0b2af-cfda-4af8-9909-9b7f76c81d09
+deleted w_ba26829a-12b4-4e4f-a1a7-5927b545d09f
+deleted w_d6356af1-a7e4-408b-9a46-50078b68f495
+deleted w_3acda2dc-eef3-4f3c-90b1-b42b2fc3f7bb
+deleted w_e3fb4147-6200-4543-9894-c284c57d489a
+deleted w_50fe9c9d-96db-4577-953e-ef85f0b427d3
+deleted w_3037917d-9a56-4779-8fed-0496d6807add
+deleted w_67a1adef-2846-46cf-a558-b94f8f1a3b93
+deleted w_19829035-e6cf-4ca9-84d7-b43a6a8d3654
+deleted w_96718572-b853-4c45-943d-78bc7af7f9a7
+deleted w_78791628-2f5a-4682-b25c-3802bb628683
+deleted w_dfc31aae-da65-4eba-aa8e-65d58ea70e6e
+deleted w_5ed7bb69-35dc-42cc-9953-305928b32766
+deleted w_d6fe1253-f903-4362-989f-8627ad45a9da
+deleted DELETE 17
+AFTER 0|0|0|0
+--- orphans ---
+0|0|0

@@ -1,0 +1,12 @@
+# M4 browser gate — phase=presetrun — 2026-12-15T21:16:28.663Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Run preset 1 through the UI and show the result ===
+      window is now 1275x646 CSS px
+      current version: v3
+PASS  the chip filled the composer with the measured prompt — Add a dark mode toggle that remembers the choice
+PASS  preset 1 committed a new version — v3 -> v4
+      preview: darkControl=0 bodyBackground=rgb(247, 247, 245)
+      preview body="Crewboard 2026 14 May 2026 INTERNAL TALKS 5 CONFIRMED 1 MINUTES 115 All Idea Drafted Rehearsed Confirmed counts talks ma"
+FAIL  the preview shows a dark-mode control after the run — 0 control(s)
+
+=== RESULT: 1 FAILED (2 checks) ===

@@ -1,4 +1,4 @@
-# M4 browser gate — phase=visual — 2026-12-15T21:08:29.554Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+# M4 browser gate — phase=visual — 2026-12-15T21:10:46.871Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
 
 === Select element -> chip -> visual_edit run ===
       window is now 1275x646 CSS px
@@ -17,7 +17,7 @@ PASS  the chip can be closed and the placeholder returns
 
 === Pick again, then run trigger=visual_edit ===
 PASS  the visual edit committed a new version — v3 -> v4
-      request body: {"trigger":"visual_edit","prompt":"Make this card stand out: give it the accent border and a slightly bigger title.","selectedElement":{"selector":"section#grid > article:nth-of-type(1) > h3","tagName":"h3","textContent":"Zero-downtime schema migrations","outerHTML":"<h3 style=\"\">Zero-downtime sch
+      request body: {"trigger":"visual_edit","prompt":"Make this card stand out: give it the accent border and a slightly bigger title.","selectedElement":{"selector":"section#grid > article:nth-of-type(1) > h3","tagName":"h3","textContent":"Zero-downtime schema migrations","outerHTML":"<h3>Zero-downtime schema migrati
 PASS  the client sent trigger=visual_edit — visual_edit
 PASS  the request carries the selected element summary — section#grid > article:nth-of-type(1) > h3
 PASS  the selector is a readable DOM path — section#grid > article:nth-of-type(1) > h3

@@ -312,6 +312,16 @@ async function sendComposer(session) {
   await session.evaluate(`document.querySelector('[data-testid="composer-send"]').click()`);
 }
 
+/** The live run card lands at the bottom of the chat scroller. */
+async function scrollChatToBottom(session) {
+  await session.evaluate(`(() => {
+    const stream = document.querySelector('[data-testid="chat-stream"]');
+    if (stream) stream.scrollTop = stream.scrollHeight;
+    return stream ? stream.scrollTop : null;
+  })()`);
+  await sleep(300);
+}
+
 /* ------------------------------------------------------------------- phases */
 
 async function phaseSeed() {
@@ -493,6 +503,7 @@ async function phaseFail() {
 
   const after = await session.evaluate(versionNumber);
   check('a failed run committed no version', after === before, `v${before} -> v${after}`);
+  await scrollChatToBottom(session);
   await session.screenshot(`${SHOT_DIR}/m4-05-run-failure.png`);
   log('');
   log('# tab left open for the retry phase on purpose');
@@ -524,6 +535,7 @@ async function phaseRetry() {
   check('the failure card is gone', stillFailed === null);
   await session.evaluate(`document.querySelector('[data-testid="tab-preview"]').click()`);
   await sleep(1500);
+  await scrollChatToBottom(session);
   await session.screenshot(`${SHOT_DIR}/m4-06-retry-success.png`);
   const messages = await session.evaluate(`document.querySelectorAll('[data-testid="chat-message"]').length`);
   log(`      stored messages now: ${messages}`);
@@ -663,6 +675,7 @@ async function phaseVisual() {
   check('the chip is consumed once the change is committed', Boolean(chipGone));
   await session.evaluate(`document.querySelector('[data-testid="tab-preview"]').click()`);
   await sleep(1500);
+  await scrollChatToBottom(session);
   await session.screenshot(`${SHOT_DIR}/m4-08-visual-edit-result.png`);
   session.socket.removeEventListener('message', listener);
   await session.close();
@@ -732,10 +745,68 @@ async function phasePath45() {
   await session.close();
 }
 
+async function phasePresetRun() {
+  const expected = readPresetsFromSource();
+  section('Run preset 1 through the UI and show the result');
+  const session = await Session.attach();
+  await bootFresh(session);
+  await session.waitFor(`!!document.querySelector('[data-testid="preview-frame"]')`, { timeout: 60000, label: 'preview mount' });
+  const before = await session.evaluate(versionNumber);
+  log(`      current version: v${before}`);
+
+  await session.evaluate(`document.querySelector('[data-testid="preset-chip"]').click()`);
+  const draft = await session.evaluate(`document.querySelector('[data-testid="composer-input"]').value`);
+  check('the chip filled the composer with the measured prompt', draft === expected[0], draft);
+  await sendComposer(session);
+  const after = await session.waitFor(
+    `(() => {
+      const text = document.querySelector('[data-testid="current-version"]')?.textContent ?? '';
+      const match = text.match(/v(\\d+)/);
+      const version = match ? Number(match[1]) : null;
+      const failure = document.querySelector('[data-testid="run-failure"]');
+      return version !== null && version > ${before} && !failure ? version : null;
+    })()`,
+    { timeout: 240000, label: 'preset run committed' },
+  );
+  check('preset 1 committed a new version', after > before, `v${before} -> v${after}`);
+
+  await session.evaluate(`document.querySelector('[data-testid="tab-preview"]').click()`);
+  await session.waitFor(`document.body.innerText.includes('preview ready')`, { timeout: 60000, label: 'preview ready after the run' });
+  await sleep(1500);
+  let dom = null;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const frame = await PreviewFrame.connect();
+    try {
+      dom = await frame.bind().then(() =>
+        frame.evaluate(`(() => ({
+          controls: [...document.querySelectorAll('button,a,[role=switch],input[type=checkbox]')]
+            .map((el) => (el.textContent || el.getAttribute('aria-label') || '').trim())
+            .filter((text) => /dark|theme|light|night/i.test(text)),
+          background: getComputedStyle(document.body).backgroundColor,
+          body: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160),
+        }))()`),
+      );
+    } catch (err) {
+      dom = null;
+    } finally {
+      frame.close();
+    }
+    if (dom && dom.controls.length > 0) break;
+    await sleep(1000);
+  }
+  log(`      preview: themeControls=${JSON.stringify(dom?.controls ?? [])} bodyBackground=${dom?.background}`);
+  log(`      preview body="${(dom?.body ?? '').slice(0, 120)}"`);
+  check('the preview shows a dark-mode control after the run', (dom?.controls.length ?? 0) > 0, JSON.stringify(dom?.controls ?? []));
+  await scrollChatToBottom(session);
+  await session.screenshot(`${SHOT_DIR}/m4-12-preset1-dark-mode.png`);
+  await session.close();
+}
+
 const PHASES = {
   seed: phaseSeed,
   empty: phaseEmpty,
   presets: phasePresets,
+  presetrun: phasePresetRun,
   fail: phaseFail,
   retry: phaseRetry,
   visual: phaseVisual,
