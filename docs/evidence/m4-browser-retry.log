@@ -1,0 +1,10 @@
+# M4 browser gate — phase=retry — 2026-12-15T21:07:46.017Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Retry after the model is restored ===
+PASS  the failed run is still on screen — LLM request failed with status 400: {"error":{"type":"server_error","message":"M
+      current version before Retry: v3
+PASS  Retry succeeded and committed a version — v3 -> v4
+PASS  the failure card is gone
+      stored messages now: 6
+
+=== RESULT: ALL PASS (3 checks) ===

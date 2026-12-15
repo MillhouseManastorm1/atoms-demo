@@ -1,0 +1,16 @@
+# M4 browser gate — phase=presets — 2026-12-15T21:06:35.013Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Preset chips carry the measured prompts ===
+      window is now 1275x646 CSS px
+      chips: [
+  "Add a dark mode toggle that remembers the choice",
+  "Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them",
+  "Add an Export panel that shows all talks as JSON in a read-only textarea"
+]
+PASS  chip 1 is verbatim the measured prompt — Add a dark mode toggle that remembers the choice
+PASS  chip 2 is verbatim the measured prompt — Add keyboard shortcuts: N focuses the new-talk form, / focuses the filters, Esc resets them
+PASS  chip 3 is verbatim the measured prompt — Add an Export panel that shows all talks as JSON in a read-only textarea
+PASS  chips sit above the composer
+PASS  clicking a chip loads the prompt into the composer — Add a dark mode toggle that remembers the choice
+
+=== RESULT: ALL PASS (5 checks) ===

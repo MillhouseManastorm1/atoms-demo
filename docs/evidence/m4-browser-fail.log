@@ -1,0 +1,16 @@
+# M4 browser gate — phase=fail — 2026-12-15T21:07:09.526Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== A genuine failed run (broken model on the deployment) ===
+      window is now 1275x646 CSS px
+      current version before the failed run: v3
+      failure message: LLM request failed with status 400: {"error":{"type":"server_error","message":"Model atoms-m4-broken-model isn't included in OpenCode Go. See the models it includes at https://opencode.ai/console/go."
+      failure card: This run failed.LLM request failed with status 400: {"error":{"type":"server_error","message":"Model atoms-m4-broken-model isn't included in OpenCode Go. See the models it includes at https://opencode.ai/console/go."}}Nothing was committed: the previous versio
+PASS  the failure card is shown
+PASS  the card carries the server message verbatim — LLM request failed with status 400: {"error":{"type":"server_error","message":"Model atoms-m4-broken-model isn't include
+PASS  the card explains what to do next — 320 chars
+PASS  a Retry control is offered
+PASS  a failed run committed no version — v3 -> v3
+
+# tab left open for the retry phase on purpose
+
+=== RESULT: ALL PASS (5 checks) ===

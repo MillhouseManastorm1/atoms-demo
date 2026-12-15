@@ -145,6 +145,27 @@ class Session {
     return path;
   }
 
+  /**
+   * Gives the tab a desktop-sized window. The gate's own window is ~1024 CSS px,
+   * which pushes the preview below the app's 640px breakpoint and makes the
+   * showcase look like the mobile layout — not what a reviewer sees.
+   */
+  async prepareWindow(width = 1500, height = 950) {
+    try {
+      const { windowId } = await this.send('Browser.getWindowForTarget');
+      await this.send('Browser.setWindowBounds', {
+        windowId,
+        bounds: { width, height, windowState: 'normal' },
+      });
+      const size = await this.evaluate(`({ w: window.innerWidth, h: window.innerHeight })`);
+      log(`      window is now ${size.w}x${size.h} CSS px`);
+      return size;
+    } catch (err) {
+      log(`      (window resize skipped: ${err instanceof Error ? err.message : String(err)})`);
+      return null;
+    }
+  }
+
   async close() {
     try {
       await this.send('Page.close');
@@ -155,9 +176,100 @@ class Session {
   }
 }
 
+/* --------------------------------------------------- preview iframe access */
+/**
+ * The preview runs in a sandboxed `about:srcdoc` iframe, which Chromium keeps in
+ * its own process — the parent page cannot read it, and `Page.getFrameTree` on
+ * the page session does not list it. The browser endpoint does expose it as an
+ * `iframe` target, so the gate attaches to that target directly. This is read
+ * access for verification only: the page itself still cannot touch the frame.
+ */
+class PreviewFrame {
+  static async connect() {
+    const version = await (await fetch(`${CDP_HTTP}/json/version`)).json();
+    const socket = new WebSocket(version.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true });
+      socket.addEventListener('error', reject, { once: true });
+    });
+    const frame = new PreviewFrame(socket);
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      if (!message.id) return;
+      const pending = frame.pending.get(message.id);
+      if (!pending) return;
+      frame.pending.delete(message.id);
+      if (message.error) pending.reject(new Error(JSON.stringify(message.error)));
+      else pending.resolve(message.result);
+    });
+    return frame;
+  }
+
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.sessionId = null;
+  }
+
+  send(method, params = {}, sessionId = undefined) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+
+  async bind() {
+    const targets = await this.send('Target.getTargets');
+    const iframes = targets.targetInfos.filter(
+      (info) => info.type === 'iframe' && info.url.startsWith('about:srcdoc'),
+    );
+    // One preview per tab: more than one means a stale tab is still open, and
+    // picking the wrong one would read someone else's document.
+    if (iframes.length !== 1) {
+      throw new Error(`expected exactly 1 srcdoc iframe target, found ${iframes.length}`);
+    }
+    const attached = await this.send('Target.attachToTarget', {
+      targetId: iframes[0].targetId,
+      flatten: true,
+    });
+    this.sessionId = attached.sessionId;
+    await this.send('Runtime.enable', {}, this.sessionId);
+    return this;
+  }
+
+  async evaluate(expression) {
+    if (!this.sessionId) await this.bind();
+    const result = await this.send(
+      'Runtime.evaluate',
+      { expression, returnByValue: true, awaitPromise: true },
+      this.sessionId,
+    );
+    if (result.exceptionDetails) {
+      throw new Error(`iframe eval failed: ${result.exceptionDetails.text}`);
+    }
+    return result.result.value;
+  }
+
+  close() {
+    this.socket.close();
+  }
+}
+
 /* ------------------------------------------------------------------ helpers */
 
+async function closeStaleTabs(exceptId = null) {
+  const list = await (await fetch(`${CDP_HTTP}/json/list`)).json();
+  for (const entry of list) {
+    if (entry.type !== 'page' || !entry.url.startsWith(APP_URL)) continue;
+    if (entry.id === exceptId) continue;
+    await fetch(`${CDP_HTTP}/json/close/${entry.id}`).catch(() => undefined);
+  }
+}
+
 async function bootFresh(session, { timeout = 120000 } = {}) {
+  await closeStaleTabs(session.targetId);
   await session.send('Page.enable');
   await session.send('Runtime.enable');
   await session.send('Network.enable');
@@ -167,6 +279,7 @@ async function bootFresh(session, { timeout = 120000 } = {}) {
     timeout,
     label: 'workspace mount',
   });
+  await session.prepareWindow();
 }
 
 const versionNumber = `(() => {
@@ -232,27 +345,29 @@ async function phaseSeed() {
   check('three preset chips are rendered', state.chips.length === 3, state.chips.join(' | '));
 
   // The preview has to be actually running the generated app, not a blank frame.
-  const frame = await session.send('Page.getFrameTree');
-  const child = frame.frameTree.childFrames?.find((entry) => entry.frame.url === 'about:srcdoc');
-  check('the preview runs the generated document', Boolean(child), child?.frame.url ?? 'no about:srcdoc frame');
-  if (child) {
-    const { executionContextId } = await session.send('Page.createIsolatedWorld', {
-      frameId: child.frame.id,
-      worldName: 'atoms-gate',
-    });
-    const dom = await session.evaluate(
-      `(() => ({
-        title: document.title,
-        talks: document.querySelectorAll('.card,article').length,
-        stats: document.body.innerText.slice(0, 0),
-        body: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200),
-      }))()`,
-      executionContextId,
-    );
-    log(`      preview title="${dom.title}" cards=${dom.talks} body="${dom.body.slice(0, 120)}"`);
-    check('the generated app renders its cards', dom.talks > 0, `${dom.talks} card(s)`);
-    check('the generated app shows its event name', /Crewboard/i.test(dom.body), dom.body.slice(0, 80));
-  }
+  // The sandboxed frame lives in its own CDP target, so it is read from there.
+  const readyLabel = await session
+    .waitFor(`document.body.innerText.includes('preview ready')`, { timeout: 30000, label: 'bridge ready' })
+    .then(() => true)
+    .catch(() => false);
+  check('the preview handshake completed (bridge ready)', readyLabel === true, 'toolbar shows "preview ready"');
+  const noIssue = await session.evaluate(`!document.querySelector('[data-testid="issue-report"]')`);
+  check('the generated app raised no runtime error', noIssue === true, 'no Issue Report card');
+
+  const frame = await PreviewFrame.connect();
+  const dom = await frame.bind().then(() =>
+    frame.evaluate(`(() => ({
+      title: document.title,
+      cards: document.querySelectorAll('.card, article').length,
+      buttons: document.querySelectorAll('button').length,
+      body: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 240),
+    }))()`),
+  );
+  frame.close();
+  log(`      preview title="${dom.title}" cards=${dom.cards} buttons=${dom.buttons}`);
+  log(`      preview body="${dom.body.slice(0, 160)}"`);
+  check('the generated app renders its talk cards', dom.cards > 0, `${dom.cards} card(s)`);
+  check('the generated app shows its event name', /Crewboard/i.test(dom.body), dom.body.slice(0, 80));
 
   await session.screenshot(`${SHOT_DIR}/m4-01-showcase-preview.png`);
 
@@ -416,28 +531,26 @@ async function phaseRetry() {
 }
 
 async function iframePoint(session, selector) {
-  const tree = await session.send('Page.getFrameTree');
-  const child = tree.frameTree.childFrames?.find((entry) => entry.frame.url === 'about:srcdoc');
-  if (!child) throw new Error('preview frame not found');
-  const { executionContextId } = await session.send('Page.createIsolatedWorld', {
-    frameId: child.frame.id,
-    worldName: 'atoms-gate-pick',
-  });
-  const local = await session.evaluate(
-    `(() => {
-      const el = document.querySelector(${JSON.stringify(selector)});
-      if (!el) return null;
-      const rect = el.getBoundingClientRect();
-      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, tag: el.tagName.toLowerCase(), text: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60) };
-    })()`,
-    executionContextId,
-  );
-  if (!local) throw new Error(`element ${selector} not found in the preview`);
-  const frameRect = await session.evaluate(`(() => {
-    const rect = document.querySelector('[data-testid="preview-frame"]').getBoundingClientRect();
-    return { x: rect.x, y: rect.y };
-  })()`);
-  return { ...local, x: frameRect.x + local.x, y: frameRect.y + local.y };
+  const frame = await PreviewFrame.connect();
+  try {
+    await frame.bind();
+    const local = await frame.evaluate(
+      `(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, tag: el.tagName.toLowerCase(), text: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60) };
+      })()`,
+    );
+    if (!local) throw new Error(`element ${selector} not found in the preview`);
+    const frameRect = await session.evaluate(`(() => {
+      const rect = document.querySelector('[data-testid="preview-frame"]').getBoundingClientRect();
+      return { x: rect.x, y: rect.y };
+    })()`);
+    return { ...local, x: frameRect.x + local.x, y: frameRect.y + local.y };
+  } finally {
+    frame.close();
+  }
 }
 
 async function phaseVisual() {

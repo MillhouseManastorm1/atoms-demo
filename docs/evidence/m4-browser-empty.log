@@ -1,0 +1,16 @@
+# M4 browser gate — phase=empty — 2026-12-15T21:06:33.281Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Brand-new project: guided empty state ===
+      window is now 1275x646 CSS px
+      empty state: "This project has no conversation yet.Describe the change you want in the box below, or start from one of the three follow-ups. Alex writes complete files, the preview runs them under a strict sandbox,"
+      v1 · 1 files
+PASS  the empty conversation shows a guided block — This project has no conversation yet.Describe the change you want in the box below, or sta…
+PASS  a new project has no stored messages — 0
+PASS  a new project already has its starter version — v1 · 1 files
+PASS  project limit counter still sane — 3 projects in the switcher
+
+=== Empty project — versions pane and preview ===
+      versions pane: Version historyOpen CodeVersion 1seedcurrent12/16/2026, 4:06:33 AMInitial scaffold↺ Restore⑂ Remix
+PASS  the versions pane names the starter version — Version historyOpen CodeVersion 1seedcurrent12/16/2026, 4:06:33 AMInitial scaffo
+
+=== RESULT: ALL PASS (5 checks) ===

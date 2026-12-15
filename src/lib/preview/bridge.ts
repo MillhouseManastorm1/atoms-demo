@@ -170,8 +170,14 @@ export function buildBridgeScript(config: BridgeConfig): string {
   function restoreHighlight() {
     if (pick.hovered && pick.saved) {
       try {
-        pick.hovered.style.outline = pick.saved.outline;
-        pick.hovered.style.outlineOffset = pick.saved.offset;
+        var el = pick.hovered;
+        if (pick.saved.outline) el.style.outline = pick.saved.outline;
+        else el.style.removeProperty("outline");
+        if (pick.saved.offset) el.style.outlineOffset = pick.saved.offset;
+        else el.style.removeProperty("outline-offset");
+        // Leave no trace: an empty style="" would travel inside the captured
+        // outerHTML and the model would be told about a highlight it must keep.
+        if (el.getAttribute("style") === "") el.removeAttribute("style");
       } catch (err) {
         /* the node went away: nothing to restore */
       }
@@ -278,6 +284,9 @@ export function buildBridgeScript(config: BridgeConfig): string {
       if (!target || target.nodeType !== 1) return;
       event.preventDefault();
       event.stopPropagation();
+      // Drop the hover highlight first: the captured outerHTML must be the
+      // author's markup, not this overlay's outline.
+      restoreHighlight();
       var summary = summarise(target);
       setPick(false);
       post({

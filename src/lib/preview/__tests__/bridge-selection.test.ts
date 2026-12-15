@@ -105,4 +105,14 @@ describe('injected bridge script — selection controller', () => {
     expect(script).toContain('html.slice(0, 2000)');
     expect(script).not.toContain('document.documentElement.outerHTML');
   });
+
+  it('captures the author markup, not the hover highlight', () => {
+    // The outline is applied for the hover effect and must be gone from the
+    // outerHTML the parent receives, otherwise the model is asked to keep it.
+    expect(script).toContain('removeAttribute("style")');
+    const clickHandler = script.slice(script.indexOf('"click"'));
+    expect(clickHandler.indexOf('restoreHighlight()')).toBeLessThan(
+      clickHandler.indexOf('summarise(target)'),
+    );
+  });
 });
