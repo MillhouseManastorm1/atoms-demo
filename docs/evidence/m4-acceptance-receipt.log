@@ -1,7 +1,8 @@
 # M4 acceptance receipt
-# at: 2026-12-16T04:46:32+07:00
-# git HEAD: 5f5dcb4 M4: re-measure the visual-edit and 45 s gates against the delivered image; final DB wipe
-# worktree: 2 modified path(s)
+# at: 2026-12-16T04:47:02+07:00
+# git HEAD at generation: 9dedc25 M4: acceptance receipt generated per item from the evidence tree
+# (this artifact is committed one commit later, so HEAD moves by exactly that)
+# worktree: 3 modified path(s)
 
 === item 1 — static gates ===
   typecheck : typecheck_exit=0

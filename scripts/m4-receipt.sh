@@ -14,7 +14,8 @@ last_result() { grep -o 'RESULT: .*' "$1" 2>/dev/null | tail -1; }
 
 echo "# M4 acceptance receipt"
 echo "# at: $(date -Iseconds)"
-echo "# git HEAD: $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
+echo "# git HEAD at generation: $(git rev-parse --short HEAD) $(git log -1 --format=%s)"
+echo "# (this artifact is committed one commit later, so HEAD moves by exactly that)"
 echo "# worktree: $(git status --porcelain | wc -l) modified path(s)"
 echo
 

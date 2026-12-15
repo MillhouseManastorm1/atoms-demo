@@ -37,6 +37,12 @@ application. Each section names the command that produced the log.
 
 ## 1. Static gates (acceptance item 1)
 
+`m4-acceptance-receipt.log` is the machine-generated index over this whole
+directory: `sh scripts/m4-receipt.sh > docs/evidence/m4-acceptance-receipt.log`
+re-derives every acceptance line from the files below (and from the live
+deployment), including the last `RESULT:` line of every gate log — so the three
+failed presetrun attempts stay visible next to the passing retry.
+
 | Gate | Command | Log | Result |
 | :--- | :--- | :--- | :--- |
 | Typecheck | `npx tsc --noEmit` | `m4-typecheck.log` | `typecheck_exit=0` |
