@@ -1,0 +1,72 @@
+# M4 acceptance receipt
+# at: 2026-12-16T04:46:32+07:00
+# git HEAD: 5f5dcb4 M4: re-measure the visual-edit and 45 s gates against the delivered image; final DB wipe
+# worktree: 2 modified path(s)
+
+=== item 1 — static gates ===
+  typecheck : typecheck_exit=0
+  vitest    : vitest_exit=0
+
+=== item 2 — the showcase seed came out of the real pipeline ===
+  deployment      http://119.28.7.15
+  runtime         direct (OpenAI-compatible channel, model selected by the host .env)
+  build run       2abffd4b-090b-44d4-bfa2-b0ad2ac42a6d
+  polish run      c3971481-9800-4c34-9455-17770f0adfeb
+  evidence        docs/evidence/m4-seed.log (+ .ndjson, + .snapshot.json)
+  seed gate      : RESULT: ALL PASS (16 checks) ===
+  seedcheck gate : RESULT: ALL PASS (20 checks) ===
+  stored chain   : 3 version row(s) in m4-seed-versions.tsv
+  chain: 1  seed  Initial scaffold            — the empty project every workspace starts from
+  chain: 2  ai    AI · Build "Crewboard", a single-page conference talk
+  chain: 3  ai    AI · Add a search box directly above the talk grid th
+
+=== item 3 — the three preset prompts, each run against the live model ===
+  presets gate   : RESULT: ALL PASS (19 checks) ===
+  chips in UI    : RESULT: ALL PASS (5 checks) ===
+  preset 1 in UI : RESULT: ALL PASS (3 checks) === (after a real LLM timeout + Retry)
+
+=== item 4 — empty state and error state ===
+  m4-browser-empty  : RESULT: ALL PASS (5 checks) ===
+  m4-browser-fail   : RESULT: ALL PASS (5 checks) ===
+  m4-browser-retry  : RESULT: ALL PASS (3 checks) ===
+  timeout card   : LLM request timed out after 120000ms
+
+=== item 5 — Visual Edit, chip form ===
+  runs in the log: 2, of which ALL PASS: 2
+  wire  : "trigger":"visual_edit"
+  picked: "selector":"section#grid > article:nth-of-type(1) > h3"
+
+=== item 6 — the 45-second review path ===
+  PASS  the whole review path stays under 45 seconds — 35.8s
+  PASS  the whole review path stays under 45 seconds — 30.2s
+  runs in this log: 2
+
+=== item 7 — evidence discipline ===
+  secret scan layer 2:
+    value sha256=6ee59e3f4c83 — not present in the tree
+    value sha256=e56710cbb37a — not present in the tree
+  placeholder `***`; every layer 2 line must read 'not present in the tree'.
+  database residue after the card: AFTER 0|0|0|0
+  orphans: 0|0|0
+
+=== deployed build ===
+  image:  sha256:0c7241d0805f15f6e1d
+  health: {"status":"ok","service":"atoms-demo","version":"0.1.0-m0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"
+
+=== every RESULT line in the tree ===
+  m4-seed.log                            RESULT: ALL PASS (16 checks) ===
+  m4-seedcheck.log                       RESULT: ALL PASS (20 checks) ===
+  m4-presets.log                         RESULT: ALL PASS (19 checks) ===
+  m4-browser-empty.log                   RESULT: ALL PASS (5 checks) ===
+  m4-browser-fail.log                    RESULT: ALL PASS (5 checks) ===
+  m4-browser-path45.log                  RESULT: ALL PASS (2 checks) ===
+  m4-browser-presetrun.log               RESULT: 1 FAILED (1 checks) ===
+  m4-browser-presetrun-attempt1.log      RESULT: 1 FAILED (2 checks) ===
+  m4-browser-presetrun-attempt2.log      RESULT: 1 FAILED (1 checks) ===
+  m4-browser-presetrun-retry.log         RESULT: ALL PASS (3 checks) ===
+  m4-browser-presets.log                 RESULT: ALL PASS (5 checks) ===
+  m4-browser-retry.log                   RESULT: ALL PASS (3 checks) ===
+  m4-browser-seed.log                    RESULT: ALL PASS (11 checks) ===
+  m4-browser-seed-attempt1.log           RESULT: ALL PASS (11 checks) ===
+  m4-browser-visual.log                  RESULT: ALL PASS (11 checks) ===
+  m4-browser-visual-attempt1.log         RESULT: ALL PASS (11 checks) ===
