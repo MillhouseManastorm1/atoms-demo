@@ -1,0 +1,233 @@
+# M2 budget amendment — host `.env` raised to LLM_MAX_TOKENS=16384 / LLM_TIMEOUT_MS=120000
+
+Card: `t_600ec8ae` (§10 amendment, adjudicated by Atlas on 2026-12-16 after the M2 review `t_03eb724f`).
+
+Scope: the Hong Kong host `119.28.7.15` (`VM-0-6-ubuntu`), file `/home/ubuntu/atoms-demo/.env` only, plus
+this evidence file. No source file was touched: the code defaults in `src/lib/env.ts` (`LLM_MAX_TOKENS` →
+8192, `LLM_TIMEOUT_MS` → 90 000) stay as they are, and this card's repository diff is this log and nothing
+else.
+
+Why: `deepseek-v4.1-flash` is a reasoning model and the gateway bills `reasoning_tokens` against the same
+`max_tokens` budget as the visible answer (measured on this channel: `completion_tokens=7936` of which
+`reasoning_tokens=3069`, ~39 %). At 8192 the Team path (long brief + whole VFS) runs out of budget mid-file,
+the transport reports `finish_reason=length`, and the run then depends on the single automatic retry — ~60 s
+burnt plus a second full completion. The applied values give the visible answer ~15 k tokens of room and the
+Team path (57–86 s measured) the headroom a 120 s timeout provides.
+
+The two values are plain integers, so they carry no credential; the channel is `scripts/env-set.sh`
+(committed, idempotent upsert that rewrites only the named `^KEY=` lines and never echoes a value). No
+full-file backup of `.env` was taken on purpose: a copy would duplicate the secrets (`LLM_API_KEY`,
+`POSTGRES_PASSWORD`) on disk for no benefit, while reverting this change is the same `env-set.sh` call with
+the two old integers.
+
+Timeline (host clock `+08:00`, workstation clock `+07:00`): pre-state 03:24:28 +08:00, upsert 03:24:33,
+post-state 03:24:43, recreate 03:24:50, healthy 03:25:00, Team smoke 03:25:06–03:26:12 +08:00.
+Every block below is the verbatim stdout/stderr of the command named above it.
+
+## 1. Pre-state — `.env` still at 8192 / 90000
+
+Command: `ssh ubuntu@119.28.7.15 'sha256sum /home/ubuntu/atoms-demo/.env; grep -E "^(LLM_MAX_TOKENS|LLM_TIMEOUT_MS)=" …; cut -d= -f1 … | wc -l; docker ps …'`
+
+```text
+host: VM-0-6-ubuntu
+at: 2026-12-16T03:24:28+08:00
+--- .env sha256 (before) ---
+7989c46a0c257d41a694180eaea20fa20a65bc8876feac1c3dbd74306d4e9e3f  /home/ubuntu/atoms-demo/.env
+--- budget keys (before) ---
+LLM_MAX_TOKENS=8192
+LLM_TIMEOUT_MS=90000
+--- key count (before) ---
+25
+--- app container (before) ---
+atoms-demo-app-1 Up 8 minutes (healthy) 9a4619b63963
+```
+
+## 2. Upsert through the sanctioned channel
+
+Command (run on the host): `cd /home/ubuntu/atoms-demo && sh scripts/env-set.sh LLM_MAX_TOKENS=16384 LLM_TIMEOUT_MS=120000`
+
+The script prints key names only, never values; `exit=0`, and no `mktemp` file was left behind.
+
+```text
+at: 2026-12-16T03:24:33+08:00
+$ sh scripts/env-set.sh LLM_MAX_TOKENS=16384 LLM_TIMEOUT_MS=120000
+env-updated: LLM_MAX_TOKENS
+env-updated: LLM_TIMEOUT_MS
+env-file: /home/ubuntu/atoms-demo/.env
+exit=0
+```
+
+## 3. Post-state — only the two values changed
+
+```text
+at: 2026-12-16T03:24:43+08:00
+--- .env sha256 (after) ---
+147bdcd6595c7ea8177a68b08327b1cf3c81e4ec8a189b74db55112ebbd028fc  /home/ubuntu/atoms-demo/.env
+-rw------- 1 ubuntu ubuntu 747 Dec 16 03:24 /home/ubuntu/atoms-demo/.env
+--- budget keys (after) ---
+LLM_MAX_TOKENS=16384
+LLM_TIMEOUT_MS=120000
+--- key count (after) ---
+25
+--- every key name (after, values hidden) ---
+AGENT_RUNTIME
+APP_PUBLIC_URL
+AUTO_MIGRATE
+DATABASE_URL
+GLOBAL_DAILY_TOKEN_LIMIT
+GLOBAL_LLM_ENABLED
+GLOBAL_MAX_CONCURRENT_RUNS
+LLM_API_KEY
+LLM_BASE_URL
+LLM_CODER_MODEL
+LLM_MAX_TOKENS
+LLM_MODEL
+LLM_PLANNER_MODEL
+LLM_PROVIDER_ALIAS
+LLM_TEMPERATURE
+LLM_TIMEOUT_MS
+MIGRATIONS_DIR
+MOCK_LLM
+MOCK_RUN_DURATION_MS
+NODE_ENV
+POSTGRES_DB
+POSTGRES_PASSWORD
+POSTGRES_USER
+RESOLVE_FAILURE_THRESHOLD
+RUN_RATE_LIMIT_PER_HOUR
+--- leftover tmp files from env-set ---
+0
+```
+
+How the *only-two-lines-changed* claim is checked without keeping a copy of the secrets:
+
+* same key set, same count (25 before → 25 after), same names in the same order;
+* `LLM_MAX_TOKENS=8192 → 16384` and `LLM_TIMEOUT_MS=90000 → 120000` are the only value differences the
+  grep shows;
+* file size 745 → 747 bytes: exactly +1 byte per value (`8192`→`16384` is one character longer, and so is
+  `90000`→`120000`), so no line was added, removed or reflowed;
+* mode stays `-rw-------`, and `env-set.sh` (lines 21–30) is the only writer, touching just `^${key}=` lines;
+* the whole-file sha256 necessarily changes (`7989c46a…` → `147bdcd6…`); it is recorded for the record, not
+  as a scope proof.
+
+## 4. Recreate the app container so the new env reaches the process
+
+`env_file: .env` is resolved at container creation, so a plain `restart` would have kept the old budget.
+`--force-recreate app` re-reads `.env`; postgres was left running and only waited on (healthy).
+
+```text
+at: 2026-12-16T03:24:50+08:00
+$ cd /home/ubuntu/atoms-demo && sudo -n docker compose up -d --force-recreate app
+ Container atoms-demo-postgres-1  Running
+ Container atoms-demo-app-1  Recreate
+ Container atoms-demo-app-1  Recreated
+ Container atoms-demo-postgres-1  Waiting
+ Container atoms-demo-postgres-1  Healthy
+ Container atoms-demo-app-1  Starting
+ Container atoms-demo-app-1  Started
+exit=0
+--- containers after recreate ---
+atoms-demo-app-1	Up Less than a second (health: starting)	987bdc9cfaec
+atoms-demo-caddy-1	Up 3 hours	6a16ce57b54a
+atoms-demo-postgres-1	Up 2 hours (healthy)	17e5ded931a7
+```
+
+## 5. Health, and proof the process really carries the new budget
+
+`GET /api/health` answered 200 over both the loopback port and the public Caddy entry: `agentRuntime=direct`,
+`guardrails` present (`llmEnabled=true`, `maxConcurrentRuns=4`, `dailyTokenLimit=2000000`), `db.ok=true`,
+`mockLlm=false`. The recreated container's own `Config.Env` carries `LLM_MAX_TOKENS=16384` and
+`LLM_TIMEOUT_MS=120000`, i.e. the budget is what the Next.js process reads, not merely what the file says.
+
+```text
+poll 1: healthy at 2026-12-16T03:25:00+08:00
+--- env resolved into the recreated container (Config.Env) ---
+LLM_TIMEOUT_MS=120000
+AGENT_RUNTIME=direct
+LLM_MAX_TOKENS=16384
+LLM_MODEL=deepseek-v4.1-flash
+MOCK_LLM=0
+--- health over loopback ---
+HTTP/1.1 200 OK
+vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+cache-control: no-store
+content-type: application/json
+{"status":"ok","service":"atoms-demo","version":"0.1.0-m0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":4,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":9,"timestamp":"2026-12-15T19:25:00.645Z","requestId":"a7e3fc18-fd5c-4e07-bb31-583422c66a80"}
+--- health over the public entry (Caddy :80) ---
+public_status=200 time=0.007936s
+{"status":"ok","service":"atoms-demo","version":"0.1.0-m0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":0,"tables":4,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":9,"timestamp":"2026-12-15T19:25:00.665Z","requestId":"5c4bcafc-b657-4cf2-b50b-6c880fc833b9"}
+```
+
+## 6. Team path — one run, first attempt, no truncation retry
+
+Command: `node scripts/m2-smoke.mjs --base http://119.28.7.15 --mode direct --only team` (one invocation,
+`exit_code=0`).
+
+```text
+$ node scripts/m2-smoke.mjs --base http://119.28.7.15 --mode direct --only team
+started_at: 2026-12-16T02:25:06+07:00
+=== M2 smoke test — 2026-12-15T19:25:06.230Z ===
+base=http://119.28.7.15 mode=direct
+PASS  bootstrap 200 — status=200
+PASS  workspace cookie issued — cookie=atoms_workspace_token=KS…
+PASS  project list 200 — count=2
+project=p_w320af8d5f4e_crash-lab mode=engineer currentVersion=1
+PASS  created a team project — status=201
+
+--- team run: 65324ms, 672 events ---
+event types: run.started, agent.switch, plan, heartbeat, file.start, file.delta, file.end, version.created, run.completed
+PASS  team: Mike produced a brief (plan event) — Add a self-contained pricing section to index.html as a single new <section id="
+PASS  team: handed over to Alex
+PASS  team: version created — number=2
+PASS  team: run.failed absent
+
+=== runtime header on /api/health: direct ===
+=== RESULT: ALL PASS ===
+exit_code=0
+finished_at: 2026-12-16T02:26:12+07:00
+```
+
+Proof that this was a **first-attempt** completion with no truncation retry:
+
+1. The event-type census of the run is `run.started, agent.switch, plan, heartbeat, file.start, file.delta,
+   file.end, version.created, run.completed` — **no `retry`, no `run.failed`**. The retry event is the only
+   carrier of the transport diagnosis (`src/lib/runtime/direct-llm.ts:397-398` renders `finish_reason=…`
+   into the reason string) and the smoke prints every retry it sees (`diagnostics()`,
+   `scripts/m2-smoke.mjs:133-141`). Nothing was printed.
+2. `version.created number=2` and `run.completed` inside the *same* run, plus a PASS on
+   `team: run.failed absent`.
+3. Wall clock 65 324 ms for Mike's brief + Alex's file + validate + commit — shorter than the 75 227 ms at
+   which the pre-amendment truncated attempt already died with `finish_reason=length`, and far inside the
+   new 120 000 ms ceiling.
+4. All eight checks PASS, `=== RESULT: ALL PASS ===`, `exit_code=0`.
+
+## 7. Server log during the run
+
+No error / retry / truncation line in the app container's log for the window (count 0). The tail is the
+startup banner and the migration line, i.e. the run left no server-side complaint.
+
+```text
+at: 2026-12-16T03:26:26+08:00
+--- app log lines since the recreate (error/retry/length hits only) ---
+0
+--- last 12 log lines (context) ---
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://0.0.0.0:3000
+
+ ✓ Starting...
+ ✓ Ready in 105ms
+[atoms] drizzle migrations applied from /app/drizzle
+```
+
+## 8. Residual state and disclosures
+
+* The smoke's `POST /api/bootstrap` mints a fresh anonymous workspace by design, so this run added one
+  workspace with its two seed projects, plus the team project and version 2 it created. That residue is a
+  normal consequence of the acceptance run; purging it is the M2 pre-clean step's job
+  (`scripts/m2-preclean.mjs`), which is **outside** this card's "only `.env` + evidence" scope and was not
+  invoked here.
+* No source file, compose file, Caddyfile or image was modified: `docker compose up -d --force-recreate app`
+  reused the existing image (no `--build`), and the app container is the only container that was recreated.
+* No credential was written to disk, echoed, or placed on a command line: the upsert carried two integers,
+  and every block above was filtered to key names or non-secret values.
