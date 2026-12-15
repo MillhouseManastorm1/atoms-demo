@@ -1,0 +1,164 @@
+# M5 publication — removing personal data from the history before the repository goes public
+
+```
+# at:        2026-12-15T23:09Z (workstation clock, UTC)
+# repo:      F:\hand\技术文档\temp\demo   (local)  ->  MillhouseManastorm1/atoms-demo
+# authorisation: card t_473c447a, controller comment 2026-12-16 05:55
+#               ("allow rewriting the history to drop the PII, then force-push")
+# result:    local history rewritten, published ref force-updated, no PII in any
+#            reachable commit; one residual recorded in section 6
+```
+
+## 1. What was wrong
+
+`scripts/m5-audit.mjs` carried a hard-coded mask list holding the owner's real name,
+phone number and job title. It was committed in the three M5 commits, so a public
+repository would have published the very identifiers the audit exists to catch. The
+audit log itself masked every echo, and the literal-hit adjudication explained the
+hits away as "source code", so the run reported ALL PASS while the value sat in the
+tree. Found in the PM review of this card, not by the audit.
+
+## 2. The fix in the script (first commit of the rewrite)
+
+Masking and the PII scan are now both **derived from the pattern file that lives
+outside the repository**; the repo contains no literal of the pattern list.
+
+```
+# pattern alternatives: 5 neutral + 3 personal-data (masked in this log, zero-tolerance)
+```
+
+An alternative is classed personal-data by shape — non-ASCII text (a person's name)
+or a digit run of six or more (a phone number) — so adding an entry to
+`patterns.txt` is picked up by both paths with no code change. Personal-data hits are
+**never adjudicable**: they bypass the rule list and land in the residual, and a new
+section 3b scans them separately over the worktree and every commit. The verdict is
+gated on that count being zero.
+
+## 3. Positive control — the fixed script fails on the defect
+
+Run against the repository *before* the rewrite (same script, same pattern file):
+
+```
+=== verdict ===
+  PASS  value-shaped secrets: 0 hit(s)
+  FAIL  personal-data identifiers (name/phone shapes) in worktree + history: 9 hit(s)
+  FAIL  literal-pattern hits fully adjudicated: 1683/1692
+  PASS  no forbidden path in the complete path history (0 found)
+  FAIL  RESULT: STOP — do not publish
+```
+
+Section 3b located them exactly: 0 in the worktree (the script was already fixed),
+3 commits x 3 alternatives in history, all in `scripts/m5-audit.mjs`. A gate that
+cannot fail on a known defect proves nothing; this one did fail, on the right lines.
+
+## 4. Rewrite
+
+Squash, not filter — the three pre-rewrite M5 commits were unpublished to the public
+only for the ~3 minutes before the controller flipped the repository back to private,
+and the branch was one linear chain, so the M5 content was re-committed on top of the
+untouched M4 tip (`3575bc9`):
+
+```
+$ git reset --soft 3575bc9
+$ git commit            # 968cf78  M5 content, audit script fixed
+$ node scripts/m5-audit.mjs   # regenerated log, ALL PASS
+$ git commit            # 69426a9  the regenerated audit log
+```
+
+The pre-rewrite commits were then removed from the local object store as well, so the
+bytes are not recoverable from this machine:
+
+```
+$ git update-ref -d refs/remotes/origin/master
+$ git reflog expire --expire=now --expire-unreachable=now --all
+$ git gc --prune=now
+$ git cat-file -e <pre-rewrite sha>^{commit}   -> pruned (all three)
+```
+
+Their shas are deliberately **not** written into this repository: see section 6.
+
+The M4 tip is unchanged (`git rev-parse 3575bc9` still `3575bc92652157453329f87eb81f867f4083c6e5`),
+and nothing under `src/` or any build input was touched by M5 at all:
+
+```
+$ git diff --name-only 3575bc9..968cf78 | cut -d/ -f1 | sort | uniq -c
+     17 docs
+      4 scripts
+      1 README.md
+```
+
+## 5. Scan after the rewrite
+
+```
+$ git log --all -p | grep -c -F -e <alt>     -> 0, 0, 0      (the three personal-data alternatives)
+$ git grep -c -F -e <alt> -- .               -> 0, 0, 0      (worktree)
+$ git log --all --format=%B | grep -c -F -e <alt>  -> 0      (commit messages)
+$ node scripts/m5-audit.mjs                  -> ALL PASS
+  PASS  value-shaped secrets: 0 hit(s)
+  PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
+  PASS  literal-pattern hits fully adjudicated: 1022/1022
+  PASS  no forbidden path in the complete path history (0 found)
+```
+
+`m5-secret-audit.log` in this tree was generated at `69426a9`; the commits after it
+carry this file and the deploy-log addendum only, which is the one-commit offset
+inherent in committing an artifact that describes the tree it is generated from.
+
+## 6. Residual — GitHub still serves the pre-rewrite commits by direct sha
+
+Measured immediately after the force-push, authenticated, against the pre-rewrite shas:
+
+```
+GET /repos/MillhouseManastorm1/atoms-demo/commits/<pre-rewrite sha>   -> HTTP 200 (x3)
+```
+
+A force-push makes the old commits unreachable from any branch, but GitHub keeps the
+objects for a while and resolves them by direct URL. So the PII is not exposed by the
+repository's history, but it is still reachable to anyone who knows a sha — and this
+repository already names one of them in `m5-deploy.log` (the commit that was actually
+deployed), which is why the shas are withheld from this file.
+
+Two ways to close that completely, both cheap because the repository is minutes old
+with no forks, stars or watchers:
+
+1. **recreate the repository** and push this history into the fresh one — a new repo
+   has a new object store, so nothing dangling survives (recommended);
+2. keep the repository and accept the direct-sha path until GitHub garbage-collects.
+
+## 7. Published ref, verified
+
+```
+$ git -c credential.helper= push --force-with-lease=master:<pre-rewrite tip> origin master
+ + <pre-rewrite tip>...69426a9  master -> master (forced update)
+$ git -c credential.helper= push origin master
+   69426a9..50c95ec  master -> master
+```
+
+```
+GET /repos/MillhouseManastorm1/atoms-demo/git/ref/heads/master   -> 50c95ec0c0a3fc4e8ce9781533acee575c48a8e9
+GET /repos/.../commits?sha=master                                -> 20 commits (17 M4-and-earlier + 3 M5)
+GET /repos/.../git/trees/master?recursive=1                      -> 222 blobs
+GET /repos/...                                                   -> "private": true (left private for the controller to publish)
+anonymous GET /repos/...                                         -> 404 (confirms not public)
+```
+
+Every count above describes the ref at the moment of the check. This file is itself
+one more commit, so a later reader should expect the reachable commit count and blob
+count to be one higher than the numbers quoted here — the head sha is the identifier
+that matters, and it is quoted in full.
+
+
+The token used for the push was read from a file at run time, never echoed, masked in
+this log, and the remote URL was restored to the credential-free form immediately
+afterwards (`grep -c <token> .git/config` -> 0).
+
+Deployment is unaffected: the rewrite touches documentation, evidence and tooling
+only, and the public deployment still answers
+
+```
+home: 200, 5368 B, TTFB 0.25 s
+/api/health: {"status":"ok","mode":"live","agentRuntime":"direct","db":{"ok":true,"tables":4},"uptimeSeconds":3092}
+```
+
+`uptimeSeconds` shows the container has not been restarted, i.e. the running image is
+the same one the QA gates were measured on.
