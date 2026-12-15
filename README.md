@@ -26,6 +26,18 @@ npm run db:generate           # regenerate drizzle/*.sql after schema edits
 npm run build && npm start    # standalone-grade production server on :3000
 ```
 
+### Local dev against the deployed database (SSH tunnel)
+
+The deployment host publishes PostgreSQL on `127.0.0.1:5432` only, so a local
+`npm run dev` reaches it through a tunnel — no local PostgreSQL container needed:
+
+```bash
+ssh -L 5432:127.0.0.1:5432 ubuntu@<deploy-host>
+# then in .env: DATABASE_URL=postgresql://atoms:<password>@localhost:5432/atoms_demo
+```
+
+Credentials are operator-provided; never commit them or paste them into cards.
+
 ## Container deployment (Linux host with Docker Engine + compose v2)
 
 ```bash
