@@ -1,0 +1,77 @@
+# Atoms Demo — Docker Compose (blueprint v4.1 §5.2)
+# Three services: postgres (16-alpine) + app (Next.js standalone) + caddy.
+#
+# Usage on the Linux host (Docker Engine + compose v2):
+#   cp .env.example .env   # then set POSTGRES_PASSWORD / DATABASE_URL
+#   docker compose up -d --build
+#   curl -i http://127.0.0.1:3000/api/health
+#
+# Secrets live in .env only (git-ignored, docker-ignored). Nothing is committed.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-atoms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atoms_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-atoms_demo}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      # Loopback only: reachable from the host for the local-dev SSH tunnel,
+      # never exposed to the public internet.
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-atoms} -d ${POSTGRES_DB:-atoms_demo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      AUTO_MIGRATE: 1
+      MIGRATIONS_DIR: /app/drizzle
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Bound to loopback; external traffic goes through caddy (or host nginx).
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test:
+        ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Method A: with a domain, caddy terminates TLS automatically and streams
+  # natively (flush_interval -1). Without a domain the Caddyfile serves plain
+  # HTTP on :80 for direct IP access — comment this service out if the host
+  # already runs nginx on 80/443.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:

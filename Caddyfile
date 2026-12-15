@@ -1,0 +1,18 @@
+# Atoms Demo — Caddyfile (blueprint v4.1 §5.3, method A)
+#
+# Domain + automatic HTTPS (uncomment and set the real hostname):
+# demo.yourdomain.com {
+#     reverse_proxy app:3000 {
+#         flush_interval -1
+#     }
+# }
+#
+# Pure-IP access (no TLS): keep the block below. flush_interval -1 keeps the
+# NDJSON run stream unbuffered, which the M0 15s mock run relies on.
+
+:80 {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		flush_interval -1
+	}
+}

@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitignore
+npm-debug.log*
+.env
+.env.*
+!.env.example
+*.md
+*.docx
+*.doc
+account.txt
+ROOT*
+_private
+drizzle/meta/_journal.json.bak

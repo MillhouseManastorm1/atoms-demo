@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# next.js build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# env files (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# local data / dumps
+*.sql.gz
+*.dump
+pgdata/
+
+# confidential source material that lives in the parent folder (must never be committed)
+*.docx
+*.doc
+*.pdf
+account.txt
+ROOT*
+_private/
+
+# logs / os noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
