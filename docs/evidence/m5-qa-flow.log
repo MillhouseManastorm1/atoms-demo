@@ -1,0 +1,97 @@
+# command: node scripts/m5-qa.mjs --phase flow --out docs/evidence/m5-qa-flow.log --target tunnel
+# at: 2026-12-15T22:06:43.702Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: flow
+# browser: Edg/159.0.4402.55
+
+=== main path in one incognito window — base http://127.0.0.1:3111 ===
+      [0.0s] window opened (incognito context, no cookies, no storage)
+      [1.0s] workspace mounted (bootstrap + seed + first project loaded)
+      [1.3s] preview mounted (sandboxed app running)
+      [1.3s] showcase v3 visible
+      [1.4s] Code tab open
+      [1.4s] Diff rendered
+      [1.5s] back to Preview
+      [1.5s] iteration sent
+      [32.2s] new version v4 committed
+
+# step-by-step timings
+#   window opened (incognito context, no cookies, no storage): +0.0s (t=0.0s)
+#   workspace mounted (bootstrap + seed + first project loaded): +1.0s (t=1.0s)
+#   preview mounted (sandboxed app running): +0.3s (t=1.3s)
+#   showcase v3 visible: +0.0s (t=1.3s)
+#   Code tab open: +0.1s (t=1.4s)
+#   Diff rendered: +0.0s (t=1.4s)
+#   back to Preview: +0.1s (t=1.5s)
+#   iteration sent: +0.0s (t=1.5s)
+#   new version v4 committed: +30.7s (t=32.2s)
+PASS  the whole review path stays under 45 seconds — 32.2s
+PASS  no failure card anywhere on the path — version incremented without a run failure
+PASS  reload keeps the workspace state (same or newer version visible) — v4 vs v4
+PASS  reload keeps the conversation — 6 message(s)
+
+=== verdict ===
+  passes: 4
+  failures: 0
+  RESULT: ALL PASS (4 checks)
+# finished_at: 2026-12-15T22:07:18.153Z
+# command: node scripts/m5-qa.mjs --phase flow --out docs/evidence/m5-qa-flow.log --target tunnel
+# at: 2026-12-15T22:20:38.586Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: flow
+# browser: Edg/159.0.4402.55
+
+=== main path in one incognito window — base http://127.0.0.1:3111 ===
+      [0.0s] window opened (incognito context, no cookies, no storage)
+
+ABORT timeout after 120000ms waiting for workspace mount (last=false)
+
+=== verdict ===
+  passes: 0
+  failures: 1
+  fatal: timeout after 120000ms waiting for workspace mount (last=false)
+  RESULT: FAIL (0 checks)
+# finished_at: 2026-12-15T22:22:39.062Z
+# command: node scripts/m5-qa.mjs --phase flow --out docs/evidence/m5-qa-flow.log --target tunnel
+# at: 2026-12-15T22:26:01.159Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: flow
+# browser: Edg/159.0.4402.55
+
+=== main path in one incognito window — base http://127.0.0.1:3111 ===
+      [0.0s] window opened (incognito context, no cookies, no storage)
+      [1.5s] workspace mounted (bootstrap + seed + first project loaded)
+      [1.5s] preview mounted (sandboxed app running)
+      [1.5s] showcase v3 visible
+      [1.6s] Code tab open
+      [1.6s] Diff rendered
+      [1.7s] back to Preview
+      [1.7s] iteration sent
+      [25.9s] new version v4 committed
+
+# step-by-step timings
+#   window opened (incognito context, no cookies, no storage): +0.0s (t=0.0s)
+#   workspace mounted (bootstrap + seed + first project loaded): +1.5s (t=1.5s)
+#   preview mounted (sandboxed app running): +0.0s (t=1.5s)
+#   showcase v3 visible: +0.0s (t=1.5s)
+#   Code tab open: +0.1s (t=1.6s)
+#   Diff rendered: +0.0s (t=1.6s)
+#   back to Preview: +0.1s (t=1.7s)
+#   iteration sent: +0.0s (t=1.7s)
+#   new version v4 committed: +24.1s (t=25.9s)
+PASS  the whole review path stays under 45 seconds — 25.9s
+PASS  no failure card anywhere on the path — version incremented without a run failure
+PASS  reload keeps the workspace state (same or newer version visible) — v4 vs v4
+PASS  reload keeps the conversation — 6 message(s)
+
+=== verdict ===
+  passes: 4
+  failures: 0
+  RESULT: ALL PASS (4 checks)
+# finished_at: 2026-12-15T22:26:29.886Z

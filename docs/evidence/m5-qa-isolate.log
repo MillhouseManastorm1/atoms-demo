@@ -1,0 +1,79 @@
+# command: node scripts/m5-qa.mjs --phase isolate --out docs/evidence/m5-qa-isolate.log --target tunnel
+# at: 2026-12-15T22:04:02.826Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: isolate
+# browser: Edg/159.0.4402.55
+
+=== two incognito contexts — strict workspace isolation (M1 gate, re-run on the frozen build) ===
+      context A: BFE651BF48A248D8CC15BF116F99B506 target 66B497C0EB396F60FCD1A4990C1051BF
+      context B: BC7FE4BA0E413084EEDC7F636BA39D8B target 2A7E7F7670A40E3B33950E81BA23F98F
+PASS  the two windows are different browser contexts
+      A projects: ["p_wf98c8260602_crash-lab","p_wf98c8260602_crewboard"]
+      B projects: ["p_w54d8e4f3632_crash-lab","p_w54d8e4f3632_crewboard"]
+PASS  each window bootstrapped its own workspace with seed projects — 2/2
+PASS  the two workspaces own disjoint project ids — overlap=[]
+PASS  the workspace cookie is HttpOnly (invisible to page JS) in A — ""
+PASS  the workspace cookie is HttpOnly (invisible to page JS) in B — ""
+PASS  A created a project of its own — status=201 id=p_13b0e412-928b-4d91-93b4-dd07753d7d3b
+PASS  A can read its own project (positive control) — status=200
+PASS  B cannot read A's project by bare id — status=404 code=NOT_FOUND
+PASS  B's project list does not contain A's project — B has 2 project(s)
+PASS  B cannot write to A's project either — status=404
+
+=== verdict ===
+  passes: 10
+  failures: 0
+  RESULT: ALL PASS (10 checks)
+# finished_at: 2026-12-15T22:04:06.348Z
+# command: node scripts/m5-qa.mjs --phase isolate --out docs/evidence/m5-qa-isolate.log --target tunnel
+# at: 2026-12-15T22:18:18.493Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: isolate
+# browser: Edg/159.0.4402.55
+
+=== two incognito contexts — strict workspace isolation (M1 gate, re-run on the frozen build) ===
+      context A: DDA4713D15C4A7A3F2EFCA9799FCCFA1 target 0EEDD15D9A4B36107223B81560E4C4C5
+      context B: 64FFEA5C750405ED803981C360280D98 target 363260F91E45C23B34F63DFC94C14750
+PASS  the two windows are different browser contexts
+
+ABORT timeout after 120000ms waiting for workspace mount (last=false)
+
+=== verdict ===
+  passes: 1
+  failures: 1
+  fatal: timeout after 120000ms waiting for workspace mount (last=false)
+  RESULT: FAIL (1 checks)
+# finished_at: 2026-12-15T22:20:38.503Z
+# command: node scripts/m5-qa.mjs --phase isolate --out docs/evidence/m5-qa-isolate.log --target tunnel
+# at: 2026-12-15T22:25:56.760Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: isolate
+# browser: Edg/159.0.4402.55
+
+=== two incognito contexts — strict workspace isolation (M1 gate, re-run on the frozen build) ===
+      context A: 961748F2217C5AC0DE708B755810D265 target 3E756E5FA1BBF2DF1A74B38C5EF1F735
+      context B: D878F7488C55DDFC8AAFF926BEC3FFAC target AFF08672FDF098AD7BB13A76E8CB264B
+PASS  the two windows are different browser contexts
+      A projects: ["p_wbc034910820_crash-lab","p_wbc034910820_crewboard"]
+      B projects: ["p_w105d8fca868_crash-lab","p_w105d8fca868_crewboard"]
+PASS  each window bootstrapped its own workspace with seed projects — 2/2
+PASS  the two workspaces own disjoint project ids — overlap=[]
+PASS  the workspace cookie is HttpOnly (invisible to page JS) in A — ""
+PASS  the workspace cookie is HttpOnly (invisible to page JS) in B — ""
+PASS  A created a project of its own — status=201 id=p_bf903ea9-2ccb-4bfd-89d9-63372d11be32
+PASS  A can read its own project (positive control) — status=200
+PASS  B cannot read A's project by bare id — status=404 code=NOT_FOUND
+PASS  B's project list does not contain A's project — B has 2 project(s)
+PASS  B cannot write to A's project either — status=404
+
+=== verdict ===
+  passes: 10
+  failures: 0
+  RESULT: ALL PASS (10 checks)
+# finished_at: 2026-12-15T22:26:01.032Z

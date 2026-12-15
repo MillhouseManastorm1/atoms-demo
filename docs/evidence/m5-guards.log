@@ -1,0 +1,64 @@
+# M5 guard exercise — six admission gates over real HTTP
+# at: 2026-12-15T22:12:30.450Z
+# base: http://127.0.0.1:3200
+# runtime: MOCK_LLM=1 (deterministic, no model spend)
+# database: throwaway (name ends atoms_m5_guard), reached through the SSH tunnel
+# gate order under test: kill-switch -> daily tokens -> global concurrency -> workspace lock -> client window -> resolve circuit
+
+=== gate 1 — global kill-switch (GLOBAL_LLM_ENABLED=0) ===
+      health.guardrails: {"llmEnabled":false,"maxConcurrentRuns":4,"dailyTokenLimit":2000000}
+      POST runs -> {"status":503,"elapsedMs":769,"types":[null],"tokens":0,"errorCode":"GLOBAL_DISABLED","errorMessage":"Global kill-switch is on (GLOBAL_LLM_ENABLED=0); runs are disabled."}
+PASS  the run is refused with 503 — status=503
+PASS  the refusal carries GLOBAL_DISABLED — code=GLOBAL_DISABLED
+      (scenario kill-switch took 10.1s)
+
+=== gate 2 — daily token ledger (GLOBAL_DAILY_TOKEN_LIMIT=1) ===
+      health.guardrails: {"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":1}
+      run #1 -> {"status":200,"tokens":0}
+PASS  the ceiling is wired into the running process (health guardrails) — 1
+      run #2 -> {"status":200,"tokens":0}
+PASS  the mock runtime reports zero tokens (this is why the branch cannot fire here) — tokens=0
+PASS  the route records real usage into the ledger
+PASS  a unit case drives the ledger branch to 429
+PASS  both runs complete, i.e. nothing else refused them — 200/200
+      NOTE gate 2 is NOT exercised at HTTP level in mock mode; see docs/evidence/m5-guard-units.log for the unit run.
+      (scenario daily-tokens took 18.0s)
+
+=== gate 3 — global concurrency (GLOBAL_MAX_CONCURRENT_RUNS=1) ===
+PASS  two distinct workspaces bootstrapped
+      A -> {"status":200,"elapsedMs":8694}
+      B -> {"status":429,"code":"RATE_LIMITED","message":"Global concurrency limit reached (1/1 runs in flight)."}
+PASS  the first run keeps the slot and finishes — status=200
+PASS  the concurrent second run is refused with 429 — status=429
+PASS  the message names the global concurrency limit — Global concurrency limit reached (1/1 runs in flight).
+      (scenario concurrency took 21.7s)
+
+=== gate 4 — one run per workspace (two runs in the same workspace) ===
+      run #1 -> status 200, run #2 -> {"status":409,"code":"CONFLICT"}
+PASS  the first run finishes — status=200
+PASS  the second run in the same workspace is refused with 409 — status=409
+PASS  the message tells the user to wait or press Stop — This workspace already has a run in progress. Wait for it to finish or press Sto
+      (scenario workspace-lock took 17.2s)
+
+=== gate 5 — per-client sliding window (RUN_RATE_LIMIT_PER_HOUR=2) ===
+      statuses: 200, 200, 429
+PASS  the first two runs inside the window pass — 200,200,429
+PASS  the third run is refused with 429 — status=429
+PASS  the message names the per-client window — Too many runs from this client: 2 in the last hour (limit 2).
+      (scenario rate-window took 17.9s)
+
+=== gate 6 — resolve error-signature circuit (RESOLVE_FAILURE_THRESHOLD=2) ===
+      project under repair: p_wc5b3823f7cd_crash-lab
+      attempt 1 -> {"status":200,"types":["retry","run.failed"]}
+      attempt 2 -> {"status":200,"types":["retry","run.failed"]}
+      attempt 3 -> {"status":409,"code":"CONFLICT","message":"This error has already failed to resolve 2 times. Describe the intended fix manually instead."}
+PASS  the two failing attempts really ran (not refused as duplicates) — 200/200
+PASS  the third resolve is refused with 409 — status=409
+PASS  the message names the failure count and the manual fallback — This error has already failed to resolve 2 times. Describe the intended fix manually instead.
+      (scenario resolve-circuit took 12.3s)
+
+=== verdict ===
+  passes: 20
+  failures: 0
+  RESULT: ALL PASS (20 checks)
+# finished_at: 2026-12-15T22:14:07.737Z

@@ -1,110 +1,155 @@
-# Atoms Demo — M0 skeleton + M1 workbench
+# Atoms Demo
 
-Milestones **M0** (deployment skeleton) and **M1** (workbench + sandbox loop) of the
-Atoms-style AI dev workbench demo (blueprint v4.1).
-This milestone delivers the deployment skeleton only — no workspace UI, no
-auth, no project CRUD, no LLM call. Those are M1+ and deliberately absent here.
-*(M1 addendum below covers what shipped next.)*
+An Atoms-style AI development workbench: describe a change in the chat, watch the
+agents stream their work, and get a running application with a real version
+history you can diff, restore, remix and repair.
 
-## What is in the box
+Built as a single-sitting, self-contained deliverable: one Next.js app, one
+PostgreSQL database, three containers, no queue, no container runtime per run, no
+SaaS dependency beyond an OpenAI-compatible model endpoint.
 
-| Item | Where |
-| --- | --- |
-| Next.js 15 App Router + TypeScript + Tailwind, `output: 'standalone'` | `next.config.ts`, `src/app/` |
-| PostgreSQL 16 schema (4 tables, JSONB + UNIQUE) via Drizzle ORM | `src/lib/db/schema.ts`, `drizzle/` |
-| Runtime migration on boot (`AUTO_MIGRATE=1`) | `src/instrumentation.ts`, `src/lib/db/migrate.ts` |
-| Three-service compose stack (postgres + app + caddy) | `docker-compose.yml`, `Caddyfile`, `Dockerfile` |
-| `GET /api/health` — service + real PG round-trip + mode + `X-Request-Id` | `src/app/api/health/route.ts` |
-| `POST /api/projects/:id/runs` — M0 placeholder NDJSON stream (>=15s, heartbeat at 15s) | `src/app/api/projects/[id]/runs/route.ts` |
-| Unified `AppError` JSON body + `X-Request-Id` middleware | `src/lib/errors.ts`, `src/middleware.ts` |
-| Env template incl. global kill-switch vars | `.env.example` |
+| | |
+|---|---|
+| **Live demo** | <http://119.28.7.15> — no login, an anonymous workspace is issued on first visit |
+| **Delivery notes** | `Atoms_Demo_交付说明_v1.md` — kept outside this repository (it is the exam write-up); this README carries the same design summary in short form |
+| **Evidence** | [`docs/evidence/`](docs/evidence/) — every claim below is a log in that directory, produced by a script in `scripts/` |
 
-## Local development
+## The 45-second path
 
-```bash
-npm install
-cp .env.example .env          # point DATABASE_URL at your local PostgreSQL 16
-npm run db:generate           # regenerate drizzle/*.sql after schema edits
-npm run build && npm start    # standalone-grade production server on :3000
-```
+Measured on an incognito window against the deployed build —
+[`docs/evidence/m5-qa-flow.log`](docs/evidence/m5-qa-flow.log):
 
-### Local dev against the deployed database (SSH tunnel)
+1. **Open the link** (~1 s) — you land in a seeded workspace: a project built by
+   the real pipeline, preview running on the right, conversation on the left.
+2. **Read the preview, then switch to Code → Diff** (~0.1 s each) — the diff is
+   computed on the server against the previous version, not faked in the UI.
+3. **Ask for a change** — type in the composer or click one of the three preset
+   chips. Stage cards appear while the agents work; the preview re-renders when the
+   new version commits (~31 s for a one-file change).
+4. **Look at what happened** — the new `Version N` card shows the diff, the
+   Versions drawer can restore or remix it, and the crash-lab project's
+   `Issue Report → Resolve` repairs a real runtime error in one click.
 
-The deployment host publishes PostgreSQL on `127.0.0.1:5432` only, so a local
-`npm run dev` reaches it through a tunnel — no local PostgreSQL container needed:
+Total for the four steps: **32.2 s**, gate at 45 s. A reload keeps the project,
+the conversation and every version.
 
-```bash
-ssh -L 5432:127.0.0.1:5432 ubuntu@<deploy-host>
-# then in .env: DATABASE_URL=postgresql://atoms:<password>@localhost:5432/atoms_demo
-```
+## Stack
 
-Credentials are operator-provided; never commit them or paste them into cards.
+| Layer | Choice | Why |
+|---|---|---|
+| App | Next.js 15 (App Router, `output: 'standalone'`), React 19, TypeScript, Tailwind | one process serves UI + API + streaming; standalone output keeps the image small |
+| Data | PostgreSQL 16 + Drizzle ORM — 4 tables (`workspaces` / `projects` / `versions` / `messages`), JSONB file snapshots | the version chain has to be atomic, which means a transaction, which means a real database |
+| Streaming | NDJSON over `fetch` — no WebSocket, no SSE library | works through any proxy; one line is one event; a 15 s heartbeat stops intermediaries from idling the stream out |
+| Model | any OpenAI-compatible endpoint behind an `AgentRuntime` interface | `mock` for deterministic dev, `direct` for the live model, `external` reserved for an agent server |
+| Preview | `iframe srcDoc`, strict CSP, per-render bridge token, proxied storage | no per-run container and zero cold start, while the preview still cannot reach the parent page or the network |
+| Edge | Caddy → `app:3000`; PostgreSQL bound to `127.0.0.1` only | one public port; the database is never exposed |
 
-## Container deployment (Linux host with Docker Engine + compose v2)
+## Run it locally
 
 ```bash
 cp .env.example .env          # set POSTGRES_PASSWORD and the matching DATABASE_URL
-docker compose up -d --build
-docker compose ps             # postgres healthy -> app starts -> caddy on :80
-curl -i http://127.0.0.1:3000/api/health
+docker compose up -d --build  # postgres (healthy) -> app -> caddy on :80
+curl -i http://127.0.0.1/api/health
 ```
 
-## Verify the M0 gates
+`/api/health` answers with the service state, a real PostgreSQL round-trip, the
+runtime mode and the guardrails currently in force:
+
+```json
+{"status":"ok","mode":"live","agentRuntime":"direct","mockLlm":false,
+ "db":{"ok":true,"tables":4},
+ "guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000}}
+```
+
+Development without Docker (the deployment publishes PostgreSQL on loopback only,
+so tunnel to it):
 
 ```bash
-# health: db.ok=true, tables=4, mode=mock when MOCK_LLM=1
-curl -i -s http://127.0.0.1:3000/api/health | sed -n '1,20p'
-
-# stream: one NDJSON line per second, >=15s total, exact {"type":"heartbeat"}
-curl -N -s -X POST http://127.0.0.1:3000/api/projects/demo-project/runs \
-  -H 'content-type: application/json' \
-  -d '{"prompt":"build a landing page","trigger":"prompt"}' | tee /tmp/run.ndjson
-wc -l /tmp/run.ndjson && grep -c '"type":"heartbeat"' /tmp/run.ndjson
-
-# persistence across a compose restart
-docker compose exec -T postgres psql -U atoms -d atoms_demo \
-  -c "insert into workspaces (id, token_hash) values ('m0_probe', 'probe_hash') on conflict do nothing;"
-docker compose restart && sleep 20
-docker compose exec -T postgres psql -U atoms -d atoms_demo -c "select id from workspaces;"
+ssh -L 5432:127.0.0.1:5432 ubuntu@<deploy-host>   # then point DATABASE_URL at localhost
+npm install
+npm run dev            # or: npm run build && npm start
 ```
 
-## M1 — workbench + sandbox loop
+Deterministic mode — no model spend, same code paths:
+
+```bash
+MOCK_LLM=1 AGENT_RUNTIME=mock npm run dev
+```
+
+## How it works
+
+```
+browser ──POST /api/projects/:id/runs──▶ route handler
+                                          │ 1 auth + ownership  (HttpOnly workspace cookie, sha-256 stored)
+                                          │ 2 guard: kill-switch → token ledger → concurrency →
+                                          │          workspace lock → client window → resolve circuit
+                                          │ 3 read the VFS snapshot
+                                          │ 4 runtime (mock | direct LLM | external agent) → NDJSON
+                                          │ 5 character-level tag state machine → file map
+                                          │ 6 validate + merge → ONE transaction: version row + pointer
+                                          ▼
+                                version.created → run.completed
+```
+
+Five decisions carry most of the weight:
+
+- **`AgentRuntime` is an interface, not a vendor.** `mock`, `direct` and an
+  `external` HTTP agent all satisfy it, so the control plane never learns where the
+  answer came from. Moving to a real execution substrate later means implementing
+  the interface, not rewriting the product.
+- **The stream is a state machine, not a JSON blob.** `file.start` / `file.delta` /
+  `file.end` are emitted per file and parsed by a character-level scanner that
+  survives chunk boundaries inside a tag, quoted tags and markdown fences. Output
+  that violates the contract is retried once with the validation error fed back; if
+  it still fails, the previous good version stays exactly where it was.
+- **Versions are append-only and the pointer moves inside the transaction.** A row
+  lock (`SELECT … FOR UPDATE`) means two concurrent saves can never claim the same
+  `N+1`. `Restore` copies a snapshot forward as a *new* version; `Remix` clones into
+  a separate project. Nothing is ever overwritten.
+- **The preview is untrusted by construction.** `sandbox="allow-scripts allow-forms
+  allow-modals"` (never `allow-same-origin`), CSP injected as the first `<head>`
+  child, `localStorage`/`sessionStorage` proxied through the parent, and a bridge
+  message accepted only when the source window, the `null` origin, the Zod schema
+  and the per-render token all match.
+- **Guardrails are synchronous and ordered.** Every admission check runs inside one
+  synchronous `acquire()`, so "look then take" cannot interleave; the lease is
+  released in a `finally`, which is what keeps the counters honest when a run is
+  stopped or times out.
+
+## Module map
 
 | Item | Where |
-| --- | --- |
-| Anonymous workspace auth: 32-byte random token, HttpOnly + `SameSite=Lax` cookie, only the SHA-256 digest stored; **no** `x-workspace-id` path | `src/lib/auth/workspace.ts`, `src/app/api/bootstrap/route.ts` |
-| Idempotent `POST /api/bootstrap` + `ON CONFLICT DO NOTHING` seed of 2 fixture projects | `src/lib/seed/`, `src/app/api/bootstrap/route.ts` |
-| Project CRUD + workspace-scoped 404 on foreign ids, ≤15 projects per workspace | `src/app/api/projects/**`, `src/lib/db/projects.ts` |
-| Manual save → `Version N+1 (source: "manual")`, server-computed diff | `src/app/api/projects/[id]/files/route.ts`, `src/lib/diff.ts` |
-| Sandboxed preview: strict CSP, inlined assets, per-render bridge token, virtual storage, console/error capture | `src/lib/preview/`, `src/components/workspace/PreviewPane.tsx` |
-| Atoms-style dual-column workbench (38/62), Chat + Activity + Version cards, Preview/Code/Versions | `src/components/` |
-| Evidence scripts (REST gates, browser gates, run flow, screenshots) | `scripts/` |
+|---|---|
+| Anonymous workspace auth (32-byte token, HttpOnly + `SameSite=Lax`, only the SHA-256 digest stored; no `x-workspace-id` path anywhere) | `src/lib/auth/workspace.ts`, `src/app/api/bootstrap/route.ts` |
+| Project CRUD with workspace-scoped 404 on foreign ids, ≤15 projects per workspace | `src/app/api/projects/**`, `src/lib/db/projects.ts` |
+| Run control plane: guard → runtime → stream → validate → atomic commit | `src/app/api/projects/[id]/runs/route.ts` |
+| Agent runtimes (`mock` / `direct` / `external`) and the tag parser | `src/lib/runtime/` |
+| Guard: six admission gates + leases | `src/lib/runtime/guard.ts` |
+| Append-only versions: manual save, AI commit, restore, remix | `src/lib/db/projects.ts`, `src/app/api/projects/[id]/versions/**` |
+| Sandboxed preview (CSP, bridge, storage proxy, error capture, element picking) | `src/lib/preview/`, `src/components/workspace/PreviewPane.tsx` |
+| Workbench UI (38 / 62 split, chat + activity + version cards, Preview / Code / Versions) | `src/components/` |
+| Evidence harnesses (REST gates, browser gates, guard gates, audit, QA) | `scripts/` |
+
+## Tests and evidence
 
 ```bash
-npm run typecheck && npm run build
-
-# REST gates: cookie flags, idempotency, isolation, manual save, real diff
-node scripts/m1-gatecheck.mjs
-
-# Browser gates need a debuggable Chromium on :9333:
-#   msedge --remote-debugging-port=9333 --user-data-dir=E:/tmp/edge-atoms
-node scripts/browser-gates.mjs      # CSP, bridge rejections, error capture, hot update, reload
-node scripts/browser-run.mjs        # Following agents / activity card / Stop
+npm run typecheck                 # tsc --noEmit
+npm test                          # 81 unit cases: parser, VFS merge, srcDoc/CSP, guard, seed, diff, retry
+node scripts/m5-audit.mjs         # full-history secret audit → docs/evidence/m5-secret-audit.log
+node scripts/m5-guards.mjs --database-url <throwaway db>   # six admission gates over real HTTP
+node scripts/m5-qa.mjs --phase isolate|flow|mobile          # incognito isolation, 45 s path, mobile profile
 ```
 
-Sandbox contract: `iframe sandbox="allow-scripts allow-forms allow-modals"` (never
-`allow-same-origin`), CSP injected as the first `<head>` child, and the parent only
-accepts a bridge message when `event.source === iframe.contentWindow`,
-`event.origin === 'null'`, the Zod schema matches **and** the per-render token matches.
+`docs/evidence/` keeps the raw output of those runs plus the per-milestone
+receipts — `m4-acceptance-receipt.log` ties each acceptance item to the log that
+proves it, and `m5-gates.md` is the one-page index of the guard gates.
 
-M1 boundaries: the `runs` route is still the M0 mock stream, and the next version
-number is `MAX(number) + 1` **without** a row lock — the `SELECT … FOR UPDATE`
-transaction, the real agent runtime and Issue Resolve/Restore/Remix are M2/M3.
+## Boundaries
 
-## Notes / boundaries
-- M0 mock run performs **no** DB write and creates **no** version. It exists to
-  prove the control-plane stream (real per-second events, unbuffered through
-  caddy) before the M2 generation pipeline lands.
-- `GLOBAL_LLM_ENABLED=0` makes the run endpoint answer `503 GLOBAL_DISABLED`
-  with the unified `AppError` body — the kill switch is wired, not decorative.
-- No plain `x-workspace-id` header is read or trusted anywhere in this codebase.
+Deliberately **not** built: real per-run containers, arbitrary `npm install`,
+backend/BaaS hosting, multi-user login and billing, GitHub two-way sync, ZIP export
+and public read-only links, and a pixel-exact clone of the reference product's
+visual editor (a chip-style "edit the selected element" ships instead).
+
+The seam for the real thing is already there: `AgentRuntime` for the execution
+substrate, `src/lib/preview/` for the sandbox, `guard.ts` for cost control.

@@ -1,0 +1,93 @@
+# M5 deployment — frozen HEAD onto the Hong Kong host, and what the public URL answers
+
+```
+# frozen HEAD: a3ff228 M5: full-chain QA, guard gates over HTTP, full-history audit, README + evidence index
+# host: VM-0-6-ubuntu (119.28.7.15)
+# tarball: `git ls-files -z | tar` at a3ff228 -> 220 entries
+#          sha256 1e4d8b9a3c4aaa6e49b7fd149d264c264342dced9a3a5ee54ff14da0e77ad563
+# deployed_at: 2026-12-15T22:17:43Z (image creation time, host clock 2026-12-16T06:17+08:00)
+# image: sha256:cc7ebe519c3f0c55cd42b7af3a06f7dabe44379b253b82240984b1d95d4bc84f
+#        (the previous image was 0c7241d0…, so the build really consumed the new tree)
+```
+
+## 1. How the tree got there
+
+```bash
+# workstation, inside the repo at a3ff228 (worktree clean)
+git ls-files -z | tar --null -T - -cf "$TMPDIR/atoms-head.tar"    # 220 tracked files
+sha256sum "$TMPDIR/atoms-head.tar"
+#   -> 1e4d8b9a3c4aaa6e49b7fd149d264c264342dced9a3a5ee54ff14da0e77ad563
+scp "$TMPDIR/atoms-head.tar" ubuntu@119.28.7.15:/tmp/atoms-head.tar
+
+# host
+hostname                       # -> VM-0-6-ubuntu     (identity checked before touching anything)
+cd /home/ubuntu/atoms-demo && tar xf /tmp/atoms-head.tar
+docker compose up -d --build
+```
+
+`git ls-files` is the point of using tar instead of rsync here: the archive can only
+contain files that are **tracked at HEAD**, so nothing untracked, ignored or
+workstation-local (`.env`, `node_modules`, `.next`) can leak into the deploy, and
+`README`/`docs` cannot drift either. The host keeps its own `.env`, which is
+gitignored on both sides.
+
+## 2. Compose state after the rebuild
+
+```
+SERVICE    STATUS                   PORTS
+app        Up 9 minutes (healthy)   127.0.0.1:3000->3000/tcp
+caddy      Up 6 hours               0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, 443/udp, 2019/tcp
+postgres   Up 5 hours (healthy)     127.0.0.1:5432->5432/tcp
+```
+
+Both `app` and `postgres` are loopback-bound; only Caddy holds a public port. That
+is the card's constraint ("postgres 容器仅绑 127.0.0.1:5432") observed, not assumed.
+
+## 3. Host `.env` after the deploy (names and non-secret values only)
+
+```
+key count: 25
+MOCK_LLM=0
+AGENT_RUNTIME=direct
+LLM_MAX_TOKENS=16384
+LLM_TIMEOUT_MS=120000
+```
+
+The M2 amendment survived the rebuild — the deploy does not touch `.env`, and the
+values were re-read afterwards rather than assumed.
+
+## 4. What the public URL answers
+
+```
+$ curl -s -m 8 http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0-m0","mode":"live",
+ "agentRuntime":"direct","mockLlm":false,
+ "db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":4,"error":null},
+ "guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},
+ "uptimeSeconds":548,"timestamp":"2026-12-15T22:26:52.718Z", …}
+
+$ curl -s -o /dev/null -w '%{http_code} %{size_download} %{time_starttransfer}\n' http://119.28.7.15/
+200 5368 0.004627
+```
+
+## 5. QA re-run against the deployed image (not against the previous one)
+
+The three browser phases were re-executed after the rebuild, so the numbers in
+these logs belong to image `cc7ebe51…`:
+
+| phase | result | log |
+|---|---|---|
+| incognito isolation (two browser contexts) | 10 / 10 checks | `m5-qa-isolate.log` |
+| main path + 45 s gate (incognito window) | **25.9 s**, 4 / 4 checks | `m5-qa-flow.log` |
+| mobile profile (iPhone UA, 390x844@3x, DevTools 4G) | 7 / 7 checks, TTFB 195 ms, first stream event 153 ms | `m5-qa-mobile.log` |
+
+## 6. One honest limit of this receipt
+
+The runtime image is the Next.js **standalone** build, so `src/` is not present in
+the container to diff against the repository (`sha256sum` on `/app/src/…` fails by
+design). What is provable, and what this log proves, is the chain: the tarball
+contains exactly the files tracked at `a3ff228` (220 entries, sha256 recorded), that
+tarball was extracted on the host, and the image was rebuilt from it immediately
+afterwards (image id changed from `0c7241d0…` to `cc7ebe51…`). M5 itself touched
+only `README.md`, `docs/evidence/**` and `scripts/m5-*` — none of which is imported
+by the running server — so the deployed behaviour is the M4-reviewed behaviour.

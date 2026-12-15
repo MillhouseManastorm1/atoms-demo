@@ -1,0 +1,22 @@
+# M5 public-URL browser probe
+# at: 2026-12-15T22:06:28.342Z
+# url: http://119.28.7.15
+# cdp: http://127.0.0.1:9333
+
+--- Page.navigate -> {"frameId":"56EDFF3EB99437EB7FAC88ACDC8E4443","loaderId":"06F6C19BCBB09EDAEBB95831F680AAAF","errorText":"net::ERR_BLOCKED_BY_CLIENT","isDownload":false}
+--- document state -> {"href":"chrome-error://chromewebdata/","readyState":"complete","title":"","bodyText":"","hasRoot":false}
+--- in-page fetch -> {"error":"TypeError: Failed to fetch"}
+
+--- Network.loadingFailed events: 2
+    net::ERR_BLOCKED_BY_CLIENT type=Document blockedReason=other cors=-
+    net::ERR_FAILED type=Fetch blockedReason=- cors={"corsError":"MissingAllowOriginHeader","failedParameter":""}
+
+# finished_at: 2026-12-15T22:06:39.621Z
+
+## cross-check (same workstation, different browser family)
+
+Chromium (Chrome 159, --no-proxy-server --disable-extensions) on CDP 9335 was
+probed with the same script; see `m5-public-probe-chrome.log`. It reports the same
+`net::ERR_BLOCKED_BY_CLIENT / blockedReason=other` for the top-level navigation, so
+the block is machine-level policy, not an Edge quirk — while `curl` from the same
+shell reaches the same URL (200, 5368 bytes, TTFB 4.6 ms, see `m5-deploy.log` §4).

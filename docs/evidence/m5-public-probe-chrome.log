@@ -1,0 +1,14 @@
+# M5 public-URL browser probe
+# at: 2026-12-15T22:29:20.962Z
+# url: http://119.28.7.15
+# cdp: http://127.0.0.1:9335
+
+--- Page.navigate -> {"frameId":"4A5CDF21E4B67C83B8353C816612E34B","loaderId":"E2B591204F2AF295E78989C3859E04F1","errorText":"net::ERR_BLOCKED_BY_CLIENT","isDownload":false}
+--- document state -> {"href":"chrome-error://chromewebdata/","readyState":"complete","title":"","bodyText":"","hasRoot":false}
+--- in-page fetch -> {"error":"TypeError: Failed to fetch"}
+
+--- Network.loadingFailed events: 2
+    net::ERR_BLOCKED_BY_CLIENT type=Document blockedReason=other cors=-
+    net::ERR_FAILED type=Fetch blockedReason=- cors={"corsError":"MissingAllowOriginHeader","failedParameter":""}
+
+# finished_at: 2026-12-15T22:29:32.160Z

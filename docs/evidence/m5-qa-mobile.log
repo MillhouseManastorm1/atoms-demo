@@ -1,0 +1,71 @@
+# command: node scripts/m5-qa.mjs --phase mobile --out docs/evidence/m5-qa-mobile.log --target tunnel
+# at: 2026-12-15T22:07:42.743Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: mobile
+# browser: Edg/159.0.4402.55
+
+=== mobile 4G profile — base http://127.0.0.1:3111 ===
+      emulation: iPhone UA, 390x844 @3x, Chrome DevTools "4G" (4 Mb/s down / 3 Mb/s up / 20 ms RTT)
+      navigation: {"ttfb":447,"domContentLoaded":890,"load":1301,"transferredKB":2}
+      workspace interactive after 1818 ms (bootstrap + seed on the emulated profile)
+PASS  the page is interactive on the 4G profile — 1818 ms
+PASS  first byte arrives quickly (TTFB under 2 s) — 447 ms
+PASS  the preview app is running on mobile — 1836 ms
+      stream: {"status":200,"firstByte":132,"total":2395,"events":4,"gaps":[0,2228,35],"head":[{"at":132,"line":"{\"type\":\"run.started\",\"runId\":\"71991da7-adfb-4e92-b989-4140384e17cf\",\"projectId\":\"p_w28a7c"},{"at":132,"line":"{\"type\":\"agent.switch\",\"agent\":\"Mike\",\"role\":\"Team Leader\",\"runId\":\"71991da7-adfb-4e92-b98"},{"at":2360,"line":"{\"type\":\"assistant.message\",\"agent\":\"Mike\",\"text\":\"Crewboard is a single-page tracker for "}],"tail":[{"at":2360,"line":"{\"type\":\"assistant.message\",\"agent\":\"Mike\",\"text\":\"Crewboard is a single-page tracker for "},{"at":2395,"line":"{\"type\":\"run.completed\",\"runId\":\"71991da7-adfb-4e92-b989-4140384e17cf\",\"projectId\":\"p_w28a"}]}
+PASS  the run stream opens — status=200
+PASS  the first NDJSON event is not held back (under 5 s) — 132 ms
+PASS  the stream really is incremental (more than 2 events over time) — 4 events
+PASS  no long buffering gap between events (max gap under 20 s) — max gap 2228 ms
+
+=== verdict ===
+  passes: 7
+  failures: 0
+  RESULT: ALL PASS (7 checks)
+# finished_at: 2026-12-15T22:07:47.725Z
+# command: node scripts/m5-qa.mjs --phase mobile --out docs/evidence/m5-qa-mobile.log --target tunnel
+# at: 2026-12-15T22:22:39.157Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: mobile
+# browser: Edg/159.0.4402.55
+
+=== mobile 4G profile — base http://127.0.0.1:3111 ===
+      emulation: iPhone UA, 390x844 @3x, Chrome DevTools "4G" (4 Mb/s down / 3 Mb/s up / 20 ms RTT)
+
+ABORT timeout after 180000ms waiting for workspace mount on 4G (last=false)
+
+=== verdict ===
+  passes: 0
+  failures: 1
+  fatal: timeout after 180000ms waiting for workspace mount on 4G (last=false)
+  RESULT: FAIL (0 checks)
+# finished_at: 2026-12-15T22:25:39.541Z
+# command: node scripts/m5-qa.mjs --phase mobile --out docs/evidence/m5-qa-mobile.log --target tunnel
+# at: 2026-12-15T22:26:30.067Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# public_url: http://119.28.7.15
+# phase: mobile
+# browser: Edg/159.0.4402.55
+
+=== mobile 4G profile — base http://127.0.0.1:3111 ===
+      emulation: iPhone UA, 390x844 @3x, Chrome DevTools "4G" (4 Mb/s down / 3 Mb/s up / 20 ms RTT)
+      navigation: {"ttfb":195,"domContentLoaded":414,"load":1291,"transferredKB":2}
+      workspace interactive after 2873 ms (bootstrap + seed on the emulated profile)
+PASS  the page is interactive on the 4G profile — 2873 ms
+PASS  first byte arrives quickly (TTFB under 2 s) — 195 ms
+PASS  the preview app is running on mobile — 2876 ms
+      stream: {"status":200,"firstByte":153,"total":3138,"events":4,"gaps":[0,2944,41],"head":[{"at":153,"line":"{\"type\":\"run.started\",\"runId\":\"20099a08-6673-49f5-adb4-184d0072e830\",\"projectId\":\"p_w9174f"},{"at":153,"line":"{\"type\":\"agent.switch\",\"agent\":\"Mike\",\"role\":\"Team Leader\",\"runId\":\"20099a08-6673-49f5-adb"},{"at":3097,"line":"{\"type\":\"assistant.message\",\"agent\":\"Mike\",\"text\":\"Crewboard 2026 is a single-page tracker"}],"tail":[{"at":3097,"line":"{\"type\":\"assistant.message\",\"agent\":\"Mike\",\"text\":\"Crewboard 2026 is a single-page tracker"},{"at":3138,"line":"{\"type\":\"run.completed\",\"runId\":\"20099a08-6673-49f5-adb4-184d0072e830\",\"projectId\":\"p_w917"}]}
+PASS  the run stream opens — status=200
+PASS  the first NDJSON event is not held back (under 5 s) — 153 ms
+PASS  the stream really is incremental (more than 2 events over time) — 4 events
+PASS  no long buffering gap between events (max gap under 20 s) — max gap 2944 ms
+
+=== verdict ===
+  passes: 7
+  failures: 0
+  RESULT: ALL PASS (7 checks)
+# finished_at: 2026-12-15T22:26:36.887Z

@@ -1,0 +1,23 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — workspace lock[2m > [22mrejects a second concurrent run in the same workspace with 409
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — workspace lock[2m > [22mreleases the lock exactly once and never underflows
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — workspace lock[2m > [22mreleases the lock when the run throws (finally path)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — global gates[2m > [22mrefuses every run when the global kill-switch is off (503)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — global gates[2m > [22mtrips on the daily token ledger (429)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — global gates[2m > [22mcaps global concurrency (429)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — IP sliding window[2m > [22mallows 20 runs per hour and refuses the 21st (429)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — IP sliding window[2m > [22mtracks the window per (ip, workspace) pair
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — resolve signature circuit[2m > [22mopens after two consecutive failures for the same signature (409)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — resolve signature circuit[2m > [22mclears the counter after a successful fix
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — resolve signature circuit[2m > [22mignores signature state for prompt runs
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — resolve signature circuit[2m > [22ma success between two failures keeps the counter below the threshold (M3 clear)
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts[2m > [22mRuntimeGuard — resolve signature circuit[2m > [22mkeeps the resolve counter per project
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m   Start at [22m 05:12:24
+[2m   Duration [22m 1.40s[2m (transform 99ms, setup 0ms, collect 225ms, tests 10ms, environment 0ms, prepare 116ms)[22m
+
