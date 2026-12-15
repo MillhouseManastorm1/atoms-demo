@@ -7,8 +7,43 @@
   --card: #ffffff;
   --border: #e5e7eb;
   --accent: #4f6bff;
+  --accent-soft: #ebf0ff;
+}
+
+html,
+body {
+  height: 100%;
 }
 
 body {
   background: var(--paper);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* Quiet scrollbars so the light shell stays calm. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d3cd transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #d6d3cd;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* The code editor is a plain textarea; keep its caret and font predictable. */
+textarea {
+  font-variant-ligatures: none;
 }

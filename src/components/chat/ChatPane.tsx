@@ -1,0 +1,370 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { cx, PlaceholderButton, Spinner } from '@/components/ui';
+import { stepCardsFromEvents, type StepCard } from '@/lib/client/events';
+import type { ChatMessage, ProjectDetail, RunEvent, VersionSummary } from '@/lib/types';
+
+/**
+ * Left column of the workspace (blueprint v4.1 §1.2.3): identity header, chat
+ * stream with real Activity Cards, version milestone cards, follow-up chips and
+ * the composer with a true Stop control.
+ */
+
+export type RunView = {
+  id: string;
+  prompt: string;
+  events: RunEvent[];
+  phase: 'running' | 'completed' | 'stopped' | 'failed';
+  error?: string;
+  startedAt: number;
+};
+
+export type LocalMessage = { id: string; content: string; at: number };
+
+export type ChatPaneProps = {
+  detail: ProjectDetail;
+  run: RunView | null;
+  localMessages: LocalMessage[];
+  onSend: (prompt: string) => void;
+  onStop: () => void;
+  onOpenPath: (path: string) => void;
+  onOpenPreview: () => void;
+};
+
+const SUGGESTIONS = ['Add dark mode', 'Add keyboard shortcuts', 'Export data'];
+
+export default function ChatPane({
+  detail,
+  run,
+  localMessages,
+  onSend,
+  onStop,
+  onOpenPath,
+  onOpenPreview,
+}: ChatPaneProps) {
+  const [draft, setDraft] = useState('');
+  const running = run?.phase === 'running';
+  const versionsById = useMemo(() => {
+    const map = new Map<string, VersionSummary>();
+    for (const version of detail.versions) map.set(version.id, version);
+    return map;
+  }, [detail.versions]);
+
+  const submit = (value: string) => {
+    const prompt = value.trim();
+    if (prompt.length === 0 || running) return;
+    onSend(prompt);
+    setDraft('');
+  };
+
+  return (
+    <section className="flex h-full min-h-0 flex-col bg-[#F7F7F5]">
+      <header className="flex items-center gap-3 border-b border-[#E5E7EB] px-5 py-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F6BFF] text-xs font-semibold text-white">
+          A
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-neutral-900">
+            Alex <span className="font-normal text-neutral-400">·</span>{' '}
+            <span className="font-normal text-neutral-500">Engineer</span>
+          </p>
+          <p className="truncate text-[11px] text-neutral-400">
+            {detail.project.mode === 'team' ? 'Team mode · Mike routes, Alex builds' : 'Engineer mode · single stage'}
+          </p>
+        </div>
+        <span className="ml-auto font-mono text-[10px] text-neutral-400">
+          v{detail.version?.number ?? '–'}
+        </span>
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" data-testid="chat-stream">
+        {detail.messages.map((message) => (
+          <MessageBlock
+            key={message.id}
+            message={message}
+            version={
+              message.versionId ? (versionsById.get(message.versionId) ?? null) : null
+            }
+            onOpenPath={onOpenPath}
+            onOpenPreview={onOpenPreview}
+          />
+        ))}
+
+        {localMessages.map((message) => (
+          <div key={message.id} className="flex justify-end">
+            <div className="max-w-[85%] rounded-2xl border border-[#E5E7EB] bg-white px-3 py-2">
+              <p className="whitespace-pre-wrap text-sm text-neutral-800">{message.content}</p>
+              <p className="mt-1 text-right font-mono text-[10px] text-neutral-400">
+                local · not persisted in M1
+              </p>
+            </div>
+          </div>
+        ))}
+
+        {run ? <LiveRunCard run={run} onOpenPath={onOpenPath} onOpenPreview={onOpenPreview} /> : null}
+      </div>
+
+      <div className="border-t border-[#E5E7EB] px-4 py-3">
+        <div className="mb-2 flex flex-wrap gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => setDraft(suggestion)}
+              disabled={running}
+              className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300 disabled:opacity-40"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-2.5 shadow-sm">
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                submit(draft);
+              }
+            }}
+            rows={2}
+            maxLength={4000}
+            placeholder="Ask the team to bring your idea to life"
+            className="w-full resize-none bg-transparent px-1 text-sm text-neutral-800 outline-none placeholder:text-neutral-400"
+          />
+          <div className="mt-1 flex items-center justify-between">
+            <span className="font-mono text-[10px] text-neutral-400">
+              {draft.length}/4000 · {detail.project.mode}
+            </span>
+            {running ? (
+              <button
+                type="button"
+                onClick={onStop}
+                title="Stop the run"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-black text-white"
+              >
+                ■
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => submit(draft)}
+                title="Send"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F6BFF] text-white disabled:opacity-40"
+                disabled={draft.trim().length === 0}
+              >
+                ↑
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MessageBlock({
+  message,
+  version,
+  onOpenPath,
+  onOpenPreview,
+}: {
+  message: ChatMessage;
+  version: VersionSummary | null;
+  onOpenPath: (path: string) => void;
+  onOpenPreview: () => void;
+}) {
+  if (message.role === 'system') {
+    return (
+      <p
+        className="mx-auto max-w-[92%] rounded-xl border border-dashed border-[#E5E7EB] bg-white/60 px-3 py-2 text-center text-[11px] leading-relaxed text-neutral-500"
+        data-testid="chat-message"
+        data-role="system"
+      >
+        {message.content}
+      </p>
+    );
+  }
+
+  if (message.role === 'user') {
+    return (
+      <div className="flex justify-end" data-testid="chat-message" data-role="user">
+        <div className="max-w-[85%] rounded-2xl border border-[#E5E7EB] bg-white px-3 py-2">
+          <p className="whitespace-pre-wrap text-sm text-neutral-800">{message.content}</p>
+          <p className="mt-1 text-right font-mono text-[10px] text-neutral-400">
+            {new Date(message.createdAt).toLocaleTimeString()}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <article className="rounded-2xl border border-[#E5E7EB] bg-white p-3" data-testid="chat-message" data-role="assistant" data-agent={message.agent ?? 'Alex'}>
+      <header className="mb-2 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF0FF] text-[10px] font-semibold text-[#4F6BFF]">
+          {(message.agent ?? 'A').slice(0, 1)}
+        </span>
+        <span className="text-xs font-medium text-neutral-700">{message.agent ?? 'Alex'}</span>
+        <span className="text-[11px] text-neutral-400">· Engineer</span>
+        <span className="ml-auto font-mono text-[10px] text-neutral-400">
+          {new Date(message.createdAt).toLocaleTimeString()}
+        </span>
+      </header>
+
+      {message.events.length > 0 ? (
+        <ActivityCard events={message.events} onOpenPath={onOpenPath} />
+      ) : null}
+
+      <p className="mt-2 font-serif text-[15px] leading-relaxed text-neutral-800">{message.content}</p>
+
+      <div className="mt-2 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenPreview}
+          className="rounded-full bg-[#EBF0FF] px-2.5 py-0.5 text-[11px] font-medium text-[#4F6BFF]"
+        >
+          [Preview]
+        </button>
+      </div>
+
+      {version ? (
+        <div className="mt-3 rounded-xl border border-[#4F6BFF]/60 bg-[#EBF0FF] px-3 py-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-neutral-900">Version {version.number}</span>
+            <span className="truncate text-[11px] text-neutral-500">{version.label}</span>
+            <div className="ml-auto">
+              <PlaceholderButton milestone="M3">Remix</PlaceholderButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function ActivityCard({
+  events,
+  running,
+  onOpenPath,
+}: {
+  events: RunEvent[];
+  running?: boolean;
+  onOpenPath?: (path: string) => void;
+}) {
+  const [expanded, setExpanded] = useState<boolean>(Boolean(running));
+  const { cards, heartbeats } = useMemo(() => stepCardsFromEvents(events), [events]);
+  const visible = expanded ? cards : [];
+  const label = running ? 'Working Process' : `Processed ${cards.length} steps`;
+
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-[#FCFCFB] p-2.5">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full items-center gap-2 text-left"
+      >
+        {running ? <Spinner /> : null}
+        <span className="text-[11px] font-medium text-neutral-700">{label}</span>
+        {running ? <span className="text-[11px] text-[#4F6BFF]">Alex is working</span> : null}
+        <span className="ml-auto text-[10px] text-neutral-400">{expanded ? '▾' : '▸'}</span>
+      </button>
+
+      {visible.length > 0 ? (
+        <ol className="mt-2 space-y-1 border-l border-dashed border-[#E5E7EB] pl-3">
+          {visible.map((card) => (
+            <StepRow key={card.key} card={card} onOpenPath={onOpenPath} />
+          ))}
+        </ol>
+      ) : null}
+
+      {heartbeats > 0 ? (
+        <p className="mt-1.5 font-mono text-[10px] text-neutral-400">keep-alive ×{heartbeats}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function StepRow({ card, onOpenPath }: { card: StepCard; onOpenPath?: (path: string) => void }) {
+  const clickable = Boolean(card.path && onOpenPath);
+  const content = (
+    <>
+      <span className="text-[10px] text-neutral-400">
+        {card.kind === 'write' ? '✎' : card.kind === 'version' ? '◆' : card.kind === 'plan' ? '≡' : '·'}
+      </span>
+      <span className="truncate text-[11px] text-neutral-700">{card.title}</span>
+      {card.detail ? (
+        <span className="truncate text-[10px] text-neutral-400">{card.detail}</span>
+      ) : null}
+    </>
+  );
+
+  return (
+    <li>
+      {clickable ? (
+        <button
+          type="button"
+          onClick={() => onOpenPath?.(card.path as string)}
+          className="flex w-full items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-left hover:border-[#4F6BFF]/60"
+        >
+          {content}
+        </button>
+      ) : (
+        <span className="flex items-center gap-1.5 px-2 py-1">{content}</span>
+      )}
+    </li>
+  );
+}
+
+function LiveRunCard({
+  run,
+  onOpenPath,
+  onOpenPreview,
+}: {
+  run: RunView;
+  onOpenPath: (path: string) => void;
+  onOpenPreview: () => void;
+}) {
+  const running = run.phase === 'running';
+  return (
+    <article className="rounded-2xl border border-[#4F6BFF]/40 bg-white p-3">
+      <header className="mb-2 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF0FF] text-[10px] font-semibold text-[#4F6BFF]">
+          A
+        </span>
+        <span className="text-xs font-medium text-neutral-700">Alex</span>
+        <span className="text-[11px] text-neutral-400">· Engineer</span>
+        <span className="ml-auto font-mono text-[10px] text-neutral-400">
+          {running ? 'streaming' : run.phase}
+        </span>
+      </header>
+
+      <ActivityCard events={run.events} running={running} onOpenPath={onOpenPath} />
+
+      {!running ? (
+        <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+          {run.phase === 'failed'
+            ? `Run failed: ${run.error ?? 'unknown error'}`
+            : run.phase === 'stopped'
+              ? 'Stopped by you — the stream was aborted client-side.'
+              : 'M1 mock stream finished: no files were written and no version was created (the real pipeline is M2).'}
+        </p>
+      ) : null}
+
+      {!running ? (
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={onOpenPreview}
+            className="rounded-full bg-[#EBF0FF] px-2.5 py-0.5 text-[11px] font-medium text-[#4F6BFF]"
+          >
+            [Preview]
+          </button>
+        </div>
+      ) : null}
+    </article>
+  );
+}

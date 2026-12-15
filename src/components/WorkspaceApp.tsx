@@ -1,0 +1,424 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import ChatPane, { type LocalMessage, type RunView } from '@/components/chat/ChatPane';
+import HomeView from '@/components/HomeView';
+import { cx, Spinner } from '@/components/ui';
+import CodePane from '@/components/workspace/CodePane';
+import PreviewPane from '@/components/workspace/PreviewPane';
+import VersionsPane from '@/components/workspace/VersionsPane';
+import * as api from '@/lib/client/api';
+import { localId } from '@/lib/client/id';
+import { streamRun } from '@/lib/client/run-stream';
+import type { ProjectDetail, ProjectSummary, RunEvent } from '@/lib/types';
+
+/**
+ * Workspace shell (blueprint v4.1 §1.2 / §6-M1).
+ *
+ * Everything on screen comes from the REST contract: the bootstrap cookie, the
+ * project list, the current snapshot, the version chain and the server-computed
+ * diff. The only client-only state is the transient M1 mock-run stream, and it is
+ * labelled as such in the UI.
+ */
+
+type Tab = 'preview' | 'code' | 'versions';
+type Status = 'loading' | 'ready' | 'error';
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'preview', label: 'Preview' },
+  { id: 'code', label: 'Code' },
+  { id: 'versions', label: 'Versions' },
+];
+
+export default function WorkspaceApp() {
+  const [status, setStatus] = useState<Status>('loading');
+  const [errorText, setErrorText] = useState<string>('');
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [detail, setDetail] = useState<ProjectDetail | null>(null);
+  const [view, setView] = useState<'home' | 'workspace'>('workspace');
+  const [tab, setTab] = useState<Tab>('preview');
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [run, setRun] = useState<RunView | null>(null);
+  const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'create' | 'delete' | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const running = run?.phase === 'running';
+
+  const refreshProjects = useCallback(async (): Promise<ProjectSummary[]> => {
+    const list = await api.listProjects();
+    setProjects(list);
+    return list;
+  }, []);
+
+  const openProject = useCallback(async (id: string) => {
+    setActivePath(null);
+    setRun(null);
+    setLocalMessages([]);
+    const next = await api.getProject(id);
+    setDetail(next);
+    setView('workspace');
+    setTab('preview');
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const boot = await api.bootstrapWorkspace();
+        if (cancelled) return;
+        setProjects(boot.projects);
+        if (boot.activeProjectId) {
+          const first = await api.getProject(boot.activeProjectId);
+          if (cancelled) return;
+          setDetail(first);
+        }
+        setStatus('ready');
+      } catch (err) {
+        if (cancelled) return;
+        setStatus('error');
+        setErrorText(err instanceof Error ? err.message : String(err));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const handleSend = useCallback(
+    async (prompt: string) => {
+      if (!detail || running) return;
+      const projectId = detail.project.id;
+      const runId = localId('run');
+
+      setView('workspace');
+      setLocalMessages((previous) => [...previous, { id: runId, content: prompt, at: Date.now() }]);
+      setRun({ id: runId, prompt, events: [], phase: 'running', startedAt: Date.now() });
+      setTab('code');
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const events: RunEvent[] = [];
+
+      try {
+        await streamRun(projectId, prompt, controller.signal, {
+          onEvent: (event) => {
+            events.push(event);
+            const snapshot = [...events];
+            setRun((previous) =>
+              previous && previous.id === runId ? { ...previous, events: snapshot } : previous,
+            );
+            if (event.type === 'run.completed') setTab('preview');
+          },
+        });
+        setRun((previous) =>
+          previous && previous.id === runId && previous.phase === 'running'
+            ? { ...previous, phase: 'completed' }
+            : previous,
+        );
+      } catch (err) {
+        const aborted = controller.signal.aborted;
+        setRun((previous) =>
+          previous && previous.id === runId
+            ? {
+                ...previous,
+                phase: aborted ? 'stopped' : 'failed',
+                error: aborted || !(err instanceof Error) ? String(err) : err.message,
+              }
+            : previous,
+        );
+      } finally {
+        abortRef.current = null;
+        await refreshProjects().catch(() => undefined);
+      }
+    },
+    [detail, refreshProjects, running],
+  );
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+    setRun((previous) => (previous ? { ...previous, phase: 'stopped' } : previous));
+  }, []);
+
+  const handleSaveFiles = useCallback(
+    async (files: Record<string, string>) => {
+      if (!detail) return;
+      const saved = await api.saveProjectFiles(detail.project.id, files);
+      const refreshed = await api.getProject(detail.project.id);
+      setDetail(refreshed);
+      setNotice(`Saved Version ${saved.version.number} · source: ${saved.version.source}`);
+      await refreshProjects().catch(() => undefined);
+    },
+    [detail, refreshProjects],
+  );
+
+  const handleCreateProject = useCallback(async () => {
+    setBusy('create');
+    try {
+      const created = await api.createProject({ title: 'Untitled project' });
+      await refreshProjects().catch(() => undefined);
+      setDetail(created);
+      setView('workspace');
+      setTab('code');
+      setActivePath('index.html');
+      setNotice('Project created with a starter index.html');
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }, [refreshProjects]);
+
+  const handleDeleteProject = useCallback(async () => {
+    if (!detail) return;
+    if (!window.confirm(`Delete "${detail.project.title}" and all of its versions?`)) return;
+    setBusy('delete');
+    try {
+      await api.deleteProject(detail.project.id);
+      const list = await refreshProjects();
+      const next = list[0] ?? null;
+      if (next) {
+        const nextDetail = await api.getProject(next.id);
+        setDetail(nextDetail);
+      } else {
+        setDetail(null);
+        setView('home');
+      }
+      setNotice('Project deleted');
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }, [detail, refreshProjects]);
+
+  const openPath = useCallback((path: string) => {
+    setActivePath(path);
+    setTab('code');
+  }, []);
+
+  if (status === 'loading') {
+    return (
+      <div className="flex h-screen items-center justify-center gap-3 bg-paper text-sm text-neutral-500">
+        <Spinner />
+        Bootstrapping workspace…
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="flex h-screen items-center justify-center bg-paper px-6">
+        <div className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-5">
+          <h1 className="text-sm font-semibold text-neutral-900">Workspace could not start</h1>
+          <p className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-red-600">{errorText}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 rounded-full bg-[#4F6BFF] px-3 py-1.5 text-xs font-medium text-white"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const followingTab: Tab | null =
+    run?.phase === 'running' ? 'code' : run?.phase === 'completed' ? 'preview' : null;
+
+  return (
+    <div className="flex h-screen flex-col bg-paper">
+      <header className="flex items-center gap-3 border-b border-[#E5E7EB] bg-[#F7F7F5] px-4 py-2">
+        <button
+          type="button"
+          onClick={() => setView('home')}
+          className="flex items-center gap-2 text-sm font-semibold text-neutral-900"
+        >
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#4F6BFF] text-[11px] font-bold text-white">
+            A
+          </span>
+          Atoms
+        </button>
+        <button
+          type="button"
+          onClick={() => setView('workspace')}
+          className={cx(
+            'rounded-full px-2.5 py-1 text-xs',
+            view === 'workspace' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500',
+          )}
+        >
+          Workbench
+        </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          <span className="font-mono text-[10px] text-neutral-400">
+            {projects.length}/15 projects
+          </span>
+          <button
+            type="button"
+            onClick={handleCreateProject}
+            disabled={busy !== null}
+            className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300 disabled:opacity-40"
+          >
+            {busy === 'create' ? 'Creating…' : '+ New project'}
+          </button>
+          {detail ? (
+            <button
+              type="button"
+              onClick={handleDeleteProject}
+              disabled={busy !== null}
+              className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-red-600 hover:border-red-300 disabled:opacity-40"
+            >
+              {busy === 'delete' ? 'Deleting…' : 'Delete'}
+            </button>
+          ) : null}
+        </div>
+      </header>
+
+      <main className="grid min-h-0 flex-1">
+        {view === 'home' || !detail ? (
+          <HomeView
+            projects={projects}
+            busy={busy !== null}
+            onOpenProject={openProject}
+            onCreateProject={handleCreateProject}
+            onSend={handleSend}
+          />
+        ) : (
+          <div
+            className="grid min-h-0 overflow-hidden"
+            style={{ gridTemplateColumns: leftCollapsed ? '0% 100%' : '38% 62%' }}
+          >
+            <div className={cx('min-h-0 overflow-hidden', leftCollapsed && 'hidden')}>
+              <ChatPane
+                detail={detail}
+                run={run}
+                localMessages={localMessages}
+                onSend={handleSend}
+                onStop={handleStop}
+                onOpenPath={openPath}
+                onOpenPreview={() => setTab('preview')}
+              />
+            </div>
+
+            <section
+              className={cx(
+                'flex min-h-0 flex-col bg-white',
+                running && 'ring-2 ring-inset ring-[#4F6BFF]',
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] bg-[#F5F4F0] px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => setLeftCollapsed((value) => !value)}
+                  title={leftCollapsed ? 'Show chat' : 'Hide chat'}
+                  className="rounded-md px-1.5 py-0.5 text-xs text-neutral-500 hover:bg-white"
+                >
+                  {leftCollapsed ? '»' : '«'}
+                </button>
+
+                <select
+                  value={detail.project.id}
+                  onChange={(event) => {
+                    void openProject(event.target.value);
+                  }}
+                  data-testid="project-select"
+                  className="max-w-[14rem] truncate rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs text-neutral-700"
+                  aria-label="Switch project"
+                >
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setTab('versions')}
+                  title="Version history"
+                  className="rounded-full border border-[#E5E7EB] bg-white px-2 py-1 text-xs text-neutral-500"
+                >
+                  ↺
+                </button>
+
+                <nav className="mx-auto flex rounded-full border border-[#E5E7EB] bg-white p-0.5">
+                  {TABS.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => setTab(entry.id)}
+                      data-testid={`tab-${entry.id}`}
+                      className={cx(
+                        'relative rounded-full px-3 py-1 text-xs',
+                        tab === entry.id
+                          ? 'bg-[#EBF0FF] text-[#4F6BFF]'
+                          : 'text-neutral-500 hover:text-neutral-900',
+                      )}
+                    >
+                      {entry.label}
+                      {followingTab === entry.id ? (
+                        <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#4F6BFF]" />
+                      ) : null}
+                    </button>
+                  ))}
+                </nav>
+
+                {running ? (
+                  <span className="flex items-center gap-1.5 rounded-full bg-[#EBF0FF] px-2.5 py-1 text-[11px] font-medium text-[#4F6BFF]">
+                    <Spinner className="h-3 w-3" />
+                    Following agents •
+                  </span>
+                ) : (
+                  <span className="font-mono text-[10px] text-neutral-400" data-testid="current-version">
+                    v{detail.version?.number ?? '–'} · {detail.files ? Object.keys(detail.files).length : 0} files
+                  </span>
+                )}
+              </div>
+
+              <div className={cx('min-h-0 flex-1', tab !== 'preview' && 'hidden')}>
+                <PreviewPane
+                  projectId={detail.project.id}
+                  files={detail.files}
+                  onFileOpen={openPath}
+                />
+              </div>
+
+              <div className={cx('min-h-0 flex-1', tab !== 'code' && 'hidden')}>
+                <CodePane
+                  detail={detail}
+                  activePath={activePath}
+                  onSelectPath={setActivePath}
+                  onSave={handleSaveFiles}
+                />
+              </div>
+
+              <div className={cx('min-h-0 flex-1', tab !== 'versions' && 'hidden')}>
+                <VersionsPane
+                  versions={detail.versions}
+                  currentVersionId={detail.project.currentVersionId}
+                  onOpenCode={() => setTab('code')}
+                />
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+
+      {notice ? (
+        <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs text-neutral-700 shadow-lg">
+          {notice}
+        </div>
+      ) : null}
+    </div>
+  );
+}

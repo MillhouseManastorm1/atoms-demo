@@ -6,7 +6,10 @@ import { NextResponse } from 'next/server';
  */
 export type AppErrorCode =
   | 'BAD_REQUEST'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'RATE_LIMITED'
   | 'GLOBAL_DISABLED'
   | 'UPSTREAM_FAILED'
@@ -14,7 +17,10 @@ export type AppErrorCode =
 
 const DEFAULT_STATUS: Record<AppErrorCode, number> = {
   BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
   NOT_FOUND: 404,
+  CONFLICT: 409,
   RATE_LIMITED: 429,
   GLOBAL_DISABLED: 503,
   UPSTREAM_FAILED: 502,
