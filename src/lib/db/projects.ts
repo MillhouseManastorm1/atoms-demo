@@ -6,6 +6,7 @@ import { getDb } from './client';
 import { messages, projects, versions } from './schema';
 import type {
   ChatMessage,
+  MessageRole,
   ProjectDetail,
   ProjectMode,
   ProjectSummary,
@@ -17,11 +18,14 @@ import type {
 } from '@/lib/types';
 
 /**
- * Project / version / message data access for the M1 endpoints (§3.2).
+ * Project / version / message data access (§3.2).
  *
- * Scope note: M1 computes the next version number as MAX(number) + 1 without a
- * row lock, exactly as the milestone card allows. The `SELECT … FOR UPDATE`
- * transaction required by §4.1.4 is M2 work and is deliberately NOT stubbed here.
+ * Every path that appends a version — M1 manual save, M2 AI run, M3 restore —
+ * goes through `appendVersionInTx()`. It locks the project row (`SELECT … FOR
+ * UPDATE`), derives `MAX(number) + 1` inside that lock and commits the version,
+ * the project pointer and any messages in one transaction. The M1 version of this
+ * file computed `current?.number + 1` without a lock, which is why a restore
+ * could hand out a number twice; that code path no longer exists.
  */
 
 export const MAX_PROJECTS_PER_WORKSPACE = 15;
@@ -221,56 +225,176 @@ export async function saveManualVersion(
   projectId: string,
   input: SaveFilesInput,
 ): Promise<SaveFilesResponse> {
-  const db = getDb();
-  const project = await findProjectRow(workspaceId, projectId);
-
-  const versionRows = await db
-    .select()
-    .from(versions)
-    .where(eq(versions.projectId, projectId))
-    .orderBy(asc(versions.number));
-  const current =
-    versionRows.find((row) => row.id === project.currentVersionId) ??
-    versionRows[versionRows.length - 1] ??
-    null;
-
-  const nextNumber = (current?.number ?? 0) + 1;
-  const versionId = `${projectId}__v${nextNumber}`;
-  const diff = computeVersionDiff(
-    current ? { id: current.id, number: current.number } : null,
-    current ? current.filesJson : null,
-    { id: versionId, number: nextNumber },
-    input.files,
-  );
-
-  const summary = {
-    added: diff.files.filter((file) => file.status === 'added').map((file) => file.path),
-    modified: diff.files.filter((file) => file.status === 'modified').map((file) => file.path),
-    removed: diff.files.filter((file) => file.status === 'removed').map((file) => file.path),
-  };
-
-  const [insertedVersion] = await db
-    .insert(versions)
-    .values({
-      id: versionId,
-      projectId,
-      number: nextNumber,
-      source: 'manual',
-      label: input.label?.trim() || `Manual edit · Version ${nextNumber}`,
-      prompt: '',
-      filesJson: input.files,
-      summaryJson: summary,
-    })
-    .returning();
-
-  await db
-    .update(projects)
-    .set({ currentVersionId: versionId, updatedAt: new Date() })
-    .where(eq(projects.id, projectId));
-
-  return {
-    version: toVersionSummary(insertedVersion as VersionRow),
+  const appended = await appendVersionInTx(workspaceId, projectId, {
     files: input.files,
-    diff,
-  };
+    source: 'manual',
+    label: input.label?.trim() || undefined,
+    prompt: '',
+  });
+  return { version: appended.version, files: appended.files, diff: appended.diff };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Atomic append (§7.1)                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type AppendMessageInput = {
+  role: MessageRole;
+  agent?: string | null;
+  content: string;
+  events?: RunEvent[];
+  /** false keeps the message unlinked from the version created here. */
+  linkToVersion?: boolean;
+};
+
+export type AppendVersionInput = {
+  files: Record<string, string>;
+  source: VersionSource;
+  label?: string;
+  prompt?: string;
+  /**
+   * Written in the same transaction as the version. A function receives the
+   * committed version so an event list can carry the real `version.created`
+   * card without guessing the number before the row lock is taken.
+   */
+  messages?:
+    | AppendMessageInput[]
+    | ((version: { id: string; number: number }) => AppendMessageInput[]);
+};
+
+export type AppendVersionResult = {
+  version: VersionSummary;
+  files: Record<string, string>;
+  diff: VersionDiff;
+};
+
+type LockedProjectRow = { id: string; current_version_id: string | null };
+type MaxNumberRow = { max_num: number };
+
+/**
+ * The single writer of project versions (§4.1.4 / §7.1).
+ *
+ * Manual save, AI generation and Restore all funnel through here so there is
+ * exactly one place where a version number is allocated. Inside the transaction:
+ *   1. `SELECT … FOR UPDATE` on the project row — concurrent writers of the same
+ *      project queue here instead of racing;
+ *   2. `COALESCE(MAX(number), 0) + 1` — correct even after a Restore moved the
+ *      current pointer backwards, which is what `current?.number + 1` got wrong;
+ *   3. version insert + `current_version_id` update (+ messages) commit together,
+ *      so `version.created` can only ever be emitted for a durable row.
+ */
+export async function appendVersionInTx(
+  workspaceId: string,
+  projectId: string,
+  input: AppendVersionInput,
+): Promise<AppendVersionResult> {
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    const lockedRows = (await tx.execute(
+      sql`SELECT id, current_version_id FROM projects WHERE id = ${projectId} AND workspace_id = ${workspaceId} FOR UPDATE`,
+    )) as unknown as LockedProjectRow[];
+    const locked = lockedRows[0];
+    if (!locked) {
+      throw new AppError('NOT_FOUND', 'Project not found in this workspace.');
+    }
+
+    const maxRows = (await tx.execute(
+      sql`SELECT COALESCE(MAX(number), 0)::int AS max_num FROM versions WHERE project_id = ${projectId}`,
+    )) as unknown as MaxNumberRow[];
+    const nextNumber = Number(maxRows[0]?.max_num ?? 0) + 1;
+    const versionId = `${projectId}__v${nextNumber}`;
+
+    const currentRows = locked.current_version_id
+      ? await tx.select().from(versions).where(eq(versions.id, locked.current_version_id)).limit(1)
+      : [];
+    const current = currentRows[0] ?? null;
+
+    const diff = computeVersionDiff(
+      current ? { id: current.id, number: current.number } : null,
+      current ? current.filesJson : null,
+      { id: versionId, number: nextNumber },
+      input.files,
+    );
+    const summary = {
+      added: diff.files.filter((file) => file.status === 'added').map((file) => file.path),
+      modified: diff.files.filter((file) => file.status === 'modified').map((file) => file.path),
+      removed: diff.files.filter((file) => file.status === 'removed').map((file) => file.path),
+    };
+
+    const label =
+      input.label ??
+      (input.source === 'ai'
+        ? `AI · Version ${nextNumber}`
+        : `Manual edit · Version ${nextNumber}`);
+
+    const [insertedVersion] = await tx
+      .insert(versions)
+      .values({
+        id: versionId,
+        projectId,
+        number: nextNumber,
+        source: input.source,
+        label,
+        prompt: input.prompt ?? '',
+        filesJson: input.files,
+        summaryJson: summary,
+      })
+      .returning();
+
+    await tx
+      .update(projects)
+      .set({ currentVersionId: versionId, updatedAt: new Date() })
+      .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
+
+    const messageRows =
+      typeof input.messages === 'function'
+        ? input.messages({ id: versionId, number: nextNumber })
+        : (input.messages ?? []);
+
+    if (messageRows.length > 0) {
+      await tx.insert(messages).values(
+        messageRows.map((message) => ({
+          id: `m_${crypto.randomUUID()}`,
+          projectId,
+          role: message.role,
+          agent: message.agent ?? null,
+          content: message.content,
+          eventsJson: (message.events ?? []) as unknown[],
+          versionId: message.linkToVersion === false ? null : versionId,
+        })),
+      );
+    }
+
+    return {
+      version: toVersionSummary(insertedVersion as VersionRow),
+      files: input.files,
+      diff,
+    };
+  });
+}
+
+/**
+ * Message-only append. Used when a run produces no version (Mike answered a
+ * question instead of changing files) so the exchange is still part of history.
+ */
+export async function appendMessages(
+  projectId: string,
+  rows: AppendMessageInput[],
+  versionId: string | null = null,
+): Promise<void> {
+  if (rows.length === 0) return;
+  const db = getDb();
+  await db.insert(messages).values(
+    rows.map((message) => ({
+      id: `m_${crypto.randomUUID()}`,
+      projectId,
+      role: message.role,
+      agent: message.agent ?? null,
+      content: message.content,
+      eventsJson: (message.events ?? []) as unknown[],
+      versionId,
+    })),
+  );
+  await db.update(projects).set({ updatedAt: new Date() }).where(eq(projects.id, projectId));
 }

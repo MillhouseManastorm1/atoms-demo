@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { handle } from '@/lib/api';
 import { checkDb } from '@/lib/db/health';
 import {
+  agentRuntimeName,
   globalDailyTokenLimit,
   globalMaxConcurrentRuns,
   isGlobalLlmEnabled,
@@ -27,6 +28,8 @@ export const GET = handle(async (req: Request) => {
     service: 'atoms-demo',
     version: process.env.APP_VERSION ?? '0.1.0-m0',
     mode,
+    /** Which AgentRuntime the run route will use (supplementary plan §1). */
+    agentRuntime: agentRuntimeName(),
     mockLlm: isMockMode(),
     db: {
       driver: 'postgres.js',
@@ -49,6 +52,7 @@ export const GET = handle(async (req: Request) => {
     status: db.ok ? 200 : 503,
     headers: {
       'X-Request-Id': requestId,
+      'X-Agent-Runtime': agentRuntimeName(),
       'Cache-Control': 'no-store',
     },
   });

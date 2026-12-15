@@ -1,0 +1,50 @@
+=== M2 smoke test — 2026-12-15T19:05:17.578Z ===
+base=http://119.28.7.15 mode=mock
+PASS  bootstrap 200 — status=200
+PASS  workspace cookie issued — cookie=atoms_workspace_token=C5…
+PASS  project list 200 — count=2
+project=p_w02cee2f953d_crash-lab mode=engineer currentVersion=1
+
+--- chat run: 848ms, 4 events ---
+event types: run.started, agent.switch, assistant.message, run.completed
+PASS  chat run completed
+PASS  chat outcome is chat_only — outcome=chat_only
+PASS  chat run created no version
+PASS  chat left the version pointer untouched — before=1 after=1
+PASS  chat did not change any file
+PASS  chat persisted user + assistant messages — before=3 after=5
+
+--- build run: 15747ms, 47 events ---
+event types: run.started, agent.switch, plan, file.start, file.delta, heartbeat, file.end, version.created, run.completed
+PASS  build emitted run.started
+PASS  build switched agents
+PASS  build streamed file.start
+PASS  build streamed file.delta — deltas=39
+PASS  build emitted file.end
+PASS  build showed a plan
+PASS  build emitted version.created
+PASS  version number is N+1 — expected=2 got=2
+PASS  version pointer moved to the new version — current=2
+PASS  stored files include index.html
+PASS  stored index.html changed
+PASS  previous files were preserved — paths=app.js,index.html,styles.css
+PASS  assistant message stored — agent=Alex
+PASS  step-card events survived the refresh — events=45
+PASS  stored events include version.created
+PASS  version list grew
+PASS  a real diff was computed — changed=index.html
+
+--- incremental run: 16129ms, 48 events ---
+PASS  incremental run created a version
+PASS  incremental version number continues the sequence — number=3 previous=2
+PASS  earlier content is still present after the incremental edit — bytes=1712
+PASS  incremental edit changed the file again
+
+--- stop run: aborted=true after 2505ms, 10 events ---
+event types: run.started, agent.switch, plan, file.start, file.delta
+stop client error: This operation was aborted
+PASS  stop did not create a version — before=3 after=3
+PASS  stop did not touch the stored files
+
+=== runtime header on /api/health: mock ===
+=== RESULT: ALL PASS ===

@@ -1,211 +1,360 @@
 import { z } from 'zod';
 import { handle } from '@/lib/api';
-import { AppError, errorResponse } from '@/lib/errors';
+import { requireWorkspaceId } from '@/lib/auth/workspace';
+import { appendMessages, appendVersionInTx, getProjectDetail } from '@/lib/db/projects';
+import { AppError } from '@/lib/errors';
 import { getRequestId } from '@/lib/request-id';
-import { isGlobalLlmEnabled, isMockMode, mockRunDurationMs } from '@/lib/env';
+import { mergeAndValidate } from '@/lib/runtime/parser';
+import { resolveRuntime } from '@/lib/runtime/registry';
+import { runtimeGuard } from '@/lib/runtime/guard';
+import {
+  computeErrorSignature,
+  SELECTED_ELEMENT_HTML_LIMIT,
+  type AgentRunInput,
+  type ResolveErrorPayload,
+  type RunTrigger,
+  type RuntimeStreamEvent,
+  type SelectedElementPayload,
+} from '@/lib/runtime/types';
+import type { RunEvent } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-// Long-running NDJSON response: keep the handler alive past the default budget.
-export const maxDuration = 120;
+// A real multi-agent run (Mike brief + Alex streaming) can exceed the default.
+export const maxDuration = 300;
 
 /**
- * M0 placeholder for POST /api/projects/:id/runs (blueprint v4.1 §4.1.4).
+ * POST /api/projects/:id/runs — the control plane (supplementary plan §1 / §7).
  *
- * Scope of this milestone: a REAL NDJSON stream that emits real per-second
- * events for >= 15s, including an exact `{"type":"heartbeat"}` line. There is
- * no LLM call, no VFS parse, no DB write and no version creation in M0 — those
- * arrive in M2. Nothing here is a pre-baked single-shot response: chunks are
- * enqueued one by one on a real timer.
+ * Order is the contract:
+ *   auth + ownership -> guard -> read VFS -> runtime -> stream -> validate ->
+ *   atomic commit -> `version.created` -> `run.completed`.
+ *
+ * Two properties are load-bearing and easy to lose:
+ *  - `version.created` is emitted only after `appendVersionInTx` returned, so the
+ *    event can never advertise a version that is not in PostgreSQL;
+ *  - a failed or aborted run writes no version at all, so the previous good
+ *    version stays exactly where it was.
+ *
+ * The handler depends on the `AgentRuntime` abstraction only: it never learns
+ * whether the answer came from the deterministic runtime, the built-in Mike+Alex
+ * pair or an external agent service.
  */
 
-const BodySchema = z
-  .object({
-    prompt: z.string().max(4000, 'prompt must be <= 4000 characters').optional(),
-    trigger: z.enum(['prompt', 'resolve', 'visual_edit']).optional(),
-  })
-  .optional();
+const HEARTBEAT_MS = 15_000;
+
+const BodySchema = z.object({
+  prompt: z.string().max(4000, 'prompt must be <= 4000 characters').optional(),
+  trigger: z.enum(['prompt', 'resolve', 'visual_edit']).optional(),
+  runtimeError: z
+    .object({
+      message: z.string().min(1).max(4000),
+      source: z.string().max(500).optional(),
+      line: z.number().int().nonnegative().optional(),
+      column: z.number().int().nonnegative().optional(),
+      stack: z.string().max(8000).optional(),
+    })
+    .optional(),
+  selectedElement: z
+    .object({
+      selector: z.string().min(1).max(500),
+      tagName: z.string().min(1).max(64),
+      textContent: z.string().max(4000).optional(),
+      outerHTML: z.string().max(20_000).optional(),
+    })
+    .optional(),
+});
+
+type RouteContext = { params: Promise<{ id: string }> };
 
 const encoder = new TextEncoder();
 
-/** Sleep that resolves early (without throwing) when the client aborts. */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    function onAbort() {
-      clearTimeout(timer);
-      resolve();
-    }
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
+/** Client IP for the sliding window; the transport may not expose one. */
+function clientIp(req: Request): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first && first.length > 0) return first;
+  }
+  const real = req.headers.get('x-real-ip');
+  if (real && real.trim().length > 0) return real.trim();
+  return 'unknown';
 }
 
-const MOCK_FILE_CHUNKS: readonly string[] = [
-  '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n',
-  '  <title>Atoms M0 stream</title>\n',
-  '  <style>\n    body { font-family: ui-sans-serif, system-ui; background: #F7F7F5; }\n',
-  '    .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 16px; }\n',
-  '    .accent { color: #4F6BFF; }\n  </style>\n</head>\n<body>\n',
-  '  <main class="card">\n    <h1 class="accent">Streamed, not faked</h1>\n',
-  '    <p>This file is being pushed one chunk per second by the server.</p>\n',
-  '  </main>\n',
-  '  <script>\n    // M0 mock payload: no network access, no external assets.\n',
-  '    document.querySelector("h1").dataset.m0 = "true";\n',
-  '  </script>\n</body>\n</html>\n',
-];
-
-export const POST = handle(
-  async (req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> => {
+export const POST = handle(async (req: Request, ctx: RouteContext) => {
   const requestId = getRequestId(req);
   const { id: projectId } = await ctx.params;
+  const workspaceId = await requireWorkspaceId(req);
 
-  try {
-    if (!isGlobalLlmEnabled()) {
-      throw new AppError(
-        'GLOBAL_DISABLED',
-        'Global kill-switch is on (GLOBAL_LLM_ENABLED=0); runs are disabled.',
-      );
-    }
-    if (!projectId || projectId.trim().length === 0) {
-      throw new AppError('BAD_REQUEST', 'project id is required');
-    }
+  const rawBody = await req.json().catch(() => undefined);
+  const parsed = BodySchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    throw new AppError('BAD_REQUEST', 'invalid request body', 400, parsed.error.flatten());
+  }
 
-    const rawBody = await req.json().catch(() => undefined);
-    const parsed = BodySchema.safeParse(rawBody);
-    if (!parsed.success) {
-      throw new AppError('BAD_REQUEST', 'invalid request body', 400, parsed.error.flatten());
-    }
+  const trigger: RunTrigger = parsed.data.trigger ?? 'prompt';
+  const prompt = (parsed.data.prompt ?? '').trim();
 
-    const runId = crypto.randomUUID();
-    const mode = isMockMode() ? 'mock' : 'live';
-    const totalMs = mockRunDurationMs();
-    // One event per second keeps ordering deterministic and easy to audit.
-    const tickMs = 1000;
-    const deltaTicks = Math.floor(totalMs / tickMs) - 5; // started/switch/start/heartbeat/completed
+  if (trigger === 'prompt' && prompt.length === 0) {
+    throw new AppError('BAD_REQUEST', 'prompt is required for a prompt run');
+  }
+  if (trigger === 'resolve' && !parsed.data.runtimeError) {
+    throw new AppError('BAD_REQUEST', 'runtimeError is required for a resolve run');
+  }
+  if (trigger === 'visual_edit' && !parsed.data.selectedElement) {
+    throw new AppError('BAD_REQUEST', 'selectedElement is required for a visual_edit run');
+  }
 
-    let deltaIndex = 0;
-    const nextChunk = (): { seq: number; chunk: string } => {
-      const chunk = MOCK_FILE_CHUNKS[deltaIndex % MOCK_FILE_CHUNKS.length] ?? '';
-      deltaIndex += 1;
-      return { seq: deltaIndex, chunk };
-    };
+  // Ownership check doubles as the NOT_FOUND gate for foreign project ids.
+  const detail = await getProjectDetail(workspaceId, projectId);
 
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        let closed = false;
-        const send = (event: unknown) => {
-          if (closed) return;
-          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-        };
-        const finish = () => {
-          if (closed) return;
-          closed = true;
-          try {
-            controller.close();
-          } catch {
-            /* already closed by the runtime */
-          }
-        };
+  const runtimeError: ResolveErrorPayload | undefined = parsed.data.runtimeError
+    ? {
+        signature: computeErrorSignature(parsed.data.runtimeError),
+        message: parsed.data.runtimeError.message,
+        source: parsed.data.runtimeError.source,
+        line: parsed.data.runtimeError.line,
+        column: parsed.data.runtimeError.column,
+        stack: parsed.data.runtimeError.stack,
+      }
+    : undefined;
 
-        const startedAt = Date.now();
+  const selectedElement: SelectedElementPayload | undefined = parsed.data.selectedElement
+    ? {
+        selector: parsed.data.selectedElement.selector,
+        tagName: parsed.data.selectedElement.tagName,
+        textContent: parsed.data.selectedElement.textContent ?? '',
+        outerHTML: (parsed.data.selectedElement.outerHTML ?? '').slice(0, SELECTED_ELEMENT_HTML_LIMIT),
+      }
+    : undefined;
+
+  // Guard: every check runs synchronously; the lease is released in `finally`.
+  const lease = runtimeGuard.acquire({
+    workspaceId,
+    ip: clientIp(req),
+    trigger,
+    projectId,
+    errorSignature: runtimeError?.signature,
+  });
+
+  const agentRuntime = resolveRuntime();
+  const runId = crypto.randomUUID();
+  const startedAt = Date.now();
+
+  const input: AgentRunInput = {
+    runId,
+    requestId,
+    workspaceId,
+    projectId,
+    mode: detail.project.mode,
+    trigger,
+    prompt:
+      trigger === 'prompt' ? prompt : prompt || runtimeError?.message || 'Apply the requested change.',
+    currentFiles: detail.files,
+    recentMessages: detail.messages.slice(-12),
+    versionHistory: detail.versions,
+    runtimeError,
+    selectedElement,
+  };
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let closed = false;
+      const send = (event: RunEvent): void => {
+        if (closed) return;
         try {
-          send({
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          closed = true;
+        }
+      };
+      const close = (): void => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          /* already closed by the consumer */
+        }
+      };
+
+      // 15s heartbeat so a proxy cannot silently drop a long run (§4.1.4).
+      const heartbeat = setInterval(() => send({ type: 'heartbeat', runId }), HEARTBEAT_MS);
+
+      // The user's Stop must reach the upstream request, not just this socket.
+      const abortController = new AbortController();
+      const onAbort = (): void => abortController.abort();
+      if (req.signal.aborted) abortController.abort();
+      else req.signal.addEventListener('abort', onAbort, { once: true });
+
+      const recorded: RunEvent[] = [];
+      const record = (event: RunEvent): RunEvent => {
+        recorded.push(event);
+        return event;
+      };
+      const emit = (event: RuntimeStreamEvent): void => {
+        send(record({ ...event, runId }));
+      };
+
+      try {
+        send(
+          record({
             type: 'run.started',
             runId,
             projectId,
-            mode,
+            mode: agentRuntime.name,
+            trigger,
             requestId,
             startedAt: new Date(startedAt).toISOString(),
-            note: 'M0 mock runtime: real stream, no LLM call, no DB write',
-          });
+          }),
+        );
 
-          await sleep(tickMs, req.signal);
-          if (req.signal.aborted) {
-            send({ type: 'run.aborted', runId, reason: 'client-abort', durationMs: Date.now() - startedAt });
-            finish();
-            return;
-          }
-          send({ type: 'agent.switch', runId, agent: 'Alex', role: 'Engineer' });
+        const output = await agentRuntime.run(input, emit, abortController.signal);
+        runtimeGuard.recordUsage(output.usage.totalTokens);
 
-          await sleep(tickMs, req.signal);
-          if (req.signal.aborted) {
-            send({ type: 'run.aborted', runId, reason: 'client-abort', durationMs: Date.now() - startedAt });
-            finish();
-            return;
-          }
-          send({ type: 'file.start', runId, path: 'index.html' });
-
-          for (let i = 0; i < deltaTicks; i += 1) {
-            await sleep(tickMs, req.signal);
-            if (req.signal.aborted) {
-              send({
-                type: 'run.aborted',
-                runId,
-                path: 'index.html',
-                reason: 'client-abort',
-                durationMs: Date.now() - startedAt,
-              });
-              finish();
-              return;
-            }
-            const { seq, chunk } = nextChunk();
-            send({ type: 'file.delta', runId, path: 'index.html', seq, chunk });
-          }
-
-          await sleep(tickMs, req.signal);
+        if (req.signal.aborted || abortController.signal.aborted) {
           send({
-            type: 'file.end',
+            type: 'run.aborted',
             runId,
-            path: 'index.html',
-            bytes: MOCK_FILE_CHUNKS.reduce((sum, part) => sum + encoder.encode(part).length, 0),
+            reason: 'client-abort',
+            durationMs: Date.now() - startedAt,
           });
+          return;
+        }
 
-          // §4.1.4: server emits an exact heartbeat every 15 seconds.
-          await sleep(tickMs, req.signal);
-          send({ type: 'heartbeat' });
-
-          await sleep(tickMs, req.signal);
+        if (output.outcome === 'chat_only') {
+          // No version, but the exchange still belongs to the project history.
+          await appendMessages(projectId, [
+            { role: 'user', content: prompt, events: [] },
+            { role: 'assistant', agent: output.agent, content: output.reply, events: recorded },
+          ]);
+          runtimeGuard.recordResolveOutcome(projectId, runtimeError?.signature, true);
           send({
             type: 'run.completed',
             runId,
             projectId,
+            outcome: 'chat_only',
+            agent: output.agent,
+            usage: output.usage,
             durationMs: Date.now() - startedAt,
-            mock: true,
-            note: 'M0 placeholder: no version created, no DB write',
           });
-          finish();
-        } catch (err) {
+          return;
+        }
+
+        // Validate the merged VFS with exactly the rules manual saves obey.
+        const merged = mergeAndValidate(
+          input.currentFiles,
+          output.changedFiles,
+          output.deletedFiles ?? [],
+        );
+        if (!merged.ok) {
+          runtimeGuard.recordResolveOutcome(projectId, runtimeError?.signature, false);
+          await appendMessages(projectId, [
+            { role: 'user', content: prompt, events: [] },
+            { role: 'assistant', agent: output.agent, content: output.summary, events: recorded },
+          ]).catch(() => undefined);
           send({
             type: 'run.failed',
             runId,
-            message: err instanceof Error ? err.message : String(err),
+            code: 'UPSTREAM_FAILED',
+            message: `Generated files were rejected by validation: ${merged.message}`,
+            durationMs: Date.now() - startedAt,
           });
-          finish();
+          return;
         }
-      },
-    });
 
-    return new Response(stream, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/x-ndjson; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store, no-transform',
-        Connection: 'keep-alive',
-        // Defensive against any buffering reverse proxy.
-        'X-Accel-Buffering': 'no',
-        'X-Request-Id': requestId,
-        'X-Run-Id': runId,
-      },
-    });
-  } catch (err) {
-    return errorResponse(err, requestId);
-  }
-  },
-);
+        // Atomic commit: row lock -> MAX(number)+1 -> version + pointer + messages.
+        const appended = await appendVersionInTx(workspaceId, projectId, {
+          files: merged.files,
+          source: 'ai',
+          label: output.versionLabel,
+          prompt,
+          messages: ({ id: versionId, number }) => [
+            { role: 'user', content: prompt, events: [] },
+            {
+              role: 'assistant',
+              agent: output.agent,
+              content: output.summary,
+              events: [
+                ...recorded,
+                {
+                  type: 'version.created',
+                  runId,
+                  versionId,
+                  number,
+                  source: 'ai',
+                  label: output.versionLabel,
+                },
+              ],
+            },
+          ],
+        });
+
+        // Only now may we claim a version exists.
+        send({
+          type: 'version.created',
+          runId,
+          versionId: appended.version.id,
+          number: appended.version.number,
+          source: appended.version.source,
+          label: appended.version.label,
+          suggestions: output.suggestions,
+          summary: output.summary,
+          planText: output.planText ?? null,
+        });
+
+        runtimeGuard.recordResolveOutcome(projectId, runtimeError?.signature, true);
+
+        send({
+          type: 'run.completed',
+          runId,
+          projectId,
+          outcome: 'files_updated',
+          versionId: appended.version.id,
+          versionNumber: appended.version.number,
+          files: Object.keys(output.changedFiles),
+          usage: output.usage,
+          durationMs: Date.now() - startedAt,
+        });
+      } catch (err) {
+        if (req.signal.aborted || abortController.signal.aborted) {
+          send({
+            type: 'run.aborted',
+            runId,
+            reason: 'client-abort',
+            durationMs: Date.now() - startedAt,
+          });
+          return;
+        }
+        runtimeGuard.recordResolveOutcome(projectId, runtimeError?.signature, false);
+        const appError = err instanceof AppError ? err : null;
+        send({
+          type: 'run.failed',
+          runId,
+          code: appError?.code ?? 'INTERNAL',
+          message: err instanceof Error ? err.message : String(err),
+          durationMs: Date.now() - startedAt,
+        });
+      } finally {
+        clearInterval(heartbeat);
+        req.signal.removeEventListener('abort', onAbort);
+        lease.release();
+        close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-cache, no-store, no-transform',
+      Connection: 'keep-alive',
+      // Defensive against any buffering reverse proxy.
+      'X-Accel-Buffering': 'no',
+      'X-Request-Id': requestId,
+      'X-Run-Id': runId,
+      'X-Agent-Runtime': agentRuntime.name,
+    },
+  });
+});

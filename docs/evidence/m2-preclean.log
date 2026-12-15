@@ -1,0 +1,52 @@
+=== M2 pre-cleanup gate — 2026-12-15T18:00:52Z ===
+# predicate: workspace holds EXACTLY 2 projects AND both carry a seed_key in {lumen-roasters, crash-lab}
+# DELETE via FK cascade from workspaces where id in (explicit list); no DROP/TRUNCATE
+BEFORE {"workspaces":43,"projects":86,"versions":142,"messages":344}
+CANDIDATES 43
+  candidate w_5b2161fd-bc7c-4f8c-9011-37a430d7ca82 created=2026-12-15T16:32:03.291Z projects=2
+  candidate w_0f055f40-a402-4d66-b149-68a1a1f5aa31 created=2026-12-15T16:33:08.964Z projects=2
+  candidate w_cb3ef6de-4f47-4232-94ab-36ad9f4c2b58 created=2026-12-15T16:33:38.389Z projects=2
+  candidate w_b0e828a7-70c0-4f29-9457-e67197625917 created=2026-12-15T16:34:41.121Z projects=2
+  candidate w_057fc0f6-4899-4cc8-bdc2-4de3323f1750 created=2026-12-15T16:35:09.135Z projects=2
+  candidate w_1fda8461-a821-40b0-a867-2d758600d537 created=2026-12-15T16:36:17.943Z projects=2
+  candidate w_8c44a7b3-eb85-4772-bcd7-76b485a6c083 created=2026-12-15T16:36:38.356Z projects=2
+  candidate w_6441b85f-e807-4016-9d3e-5252ce2d22d0 created=2026-12-15T16:40:39.404Z projects=2
+  candidate w_0cdfe787-1403-49c8-987c-2bb0c58750d6 created=2026-12-15T16:48:19.306Z projects=2
+  candidate w_1c0ffe83-9bce-4eab-b936-6fc4bedf8036 created=2026-12-15T16:50:31.365Z projects=2
+  candidate w_3a8ef17c-5b77-4d3c-85ee-38d1dbe47c91 created=2026-12-15T16:52:35.439Z projects=2
+  candidate w_4c961f3b-4dbb-4e27-97bb-ca39feca252b created=2026-12-15T16:53:35.236Z projects=2
+  candidate w_9f259d47-78fc-4b35-8ed4-f15373a8f17a created=2026-12-15T16:55:12.717Z projects=2
+  candidate w_8be9b366-5df9-4507-aec1-7cbc6f65f643 created=2026-12-15T17:01:32.567Z projects=2
+  candidate w_45aa6248-3293-4f72-a374-5ee77a1ad354 created=2026-12-15T17:10:13.969Z projects=2
+  candidate w_3a5a3138-6e2d-4759-9d42-c64cc57f284b created=2026-12-15T17:16:40.894Z projects=2
+  candidate w_3d054790-d9e0-455e-b2ba-a20ab6aaf66a created=2026-12-15T17:20:45.445Z projects=2
+  candidate w_6e17ee13-6e66-4ccb-a5de-51e8acc75ae4 created=2026-12-15T17:21:08.319Z projects=2
+  candidate w_283a37d2-8234-4abc-9505-5a13e95bf730 created=2026-12-15T17:21:09.306Z projects=2
+  candidate w_e8c5b5b1-3cd3-4e53-a53b-b910894e8e24 created=2026-12-15T17:28:53.376Z projects=2
+  candidate w_a86eb07a-a84b-454c-9974-d2d512737572 created=2026-12-15T17:29:11.106Z projects=2
+  candidate w_82b89f41-d905-4024-9d3c-bf883ec3c257 created=2026-12-15T17:30:53.793Z projects=2
+  candidate w_a8ee8c3c-4517-4e31-b3e2-29b60ce70571 created=2026-12-15T17:31:37.931Z projects=2
+  candidate w_e045bfa1-ac56-4dad-a53e-f6ee175e5724 created=2026-12-15T17:32:39.583Z projects=2
+  candidate w_1d286bdd-3a37-4a80-90eb-2a4c5b22cd3c created=2026-12-15T17:33:33.022Z projects=2
+  candidate w_0599422d-024f-4649-a581-c6f44b6492ff created=2026-12-15T17:33:33.551Z projects=2
+  candidate w_22cba438-f5b8-4170-a9f3-8dfa08e227e8 created=2026-12-15T17:33:36.374Z projects=2
+  candidate w_3dbb515f-3f57-4104-b97c-d410f28806fb created=2026-12-15T17:33:45.133Z projects=2
+  candidate w_b4128377-5c9e-45b1-bb67-9588054cbd42 created=2026-12-15T17:35:04.648Z projects=2
+  candidate w_825aec1c-b87e-430f-bdc8-c9ec942d708b created=2026-12-15T17:35:45.550Z projects=2
+  candidate w_bf3fa235-04c8-4093-ad51-986aab0aeb07 created=2026-12-15T17:43:40.295Z projects=2
+  candidate w_8e0aca79-992b-4720-8f90-2e63a48cdbb2 created=2026-12-15T17:46:39.757Z projects=2
+  candidate w_ea1afee1-6e80-4d6e-8b4c-36680dd42f9c created=2026-12-15T17:46:41.388Z projects=2
+  candidate w_e508d8e9-906b-4119-9807-294f4a756639 created=2026-12-15T17:46:54.981Z projects=2
+  candidate w_6709ff30-9ed3-4ac5-a560-3839e1e6fcd2 created=2026-12-15T17:47:06.756Z projects=2
+  candidate w_403c6084-7c49-4644-978f-ceaa38fd84d5 created=2026-12-15T17:47:28.631Z projects=2
+  candidate w_dda841fb-581f-4d7a-bc0e-978bf5cb7dea created=2026-12-15T17:47:41.314Z projects=2
+  candidate w_9e75f064-c524-4e97-9776-56521c5bd67f created=2026-12-15T17:47:43.066Z projects=2
+  candidate w_92dbe0e1-3189-4797-92ec-b6790ff03719 created=2026-12-15T17:47:49.614Z projects=2
+  candidate w_416c1df3-7082-424d-8828-518bb301f0e4 created=2026-12-15T17:47:56.192Z projects=2
+  candidate w_cdd40bcf-1dfc-4046-86ad-6ba815968b76 created=2026-12-15T17:48:19.689Z projects=2
+  candidate w_94c07096-0eff-45d0-b968-0b18219dc6dc created=2026-12-15T17:48:49.759Z projects=2
+  candidate w_337e846d-e3dd-487c-82bb-ee79a2670e0d created=2026-12-15T17:50:11.833Z projects=2
+DELETED 43 workspace rows (cascade removed their projects/versions/messages)
+AFTER {"workspaces":0,"projects":0,"versions":0,"messages":0}
+DELTA workspaces=-43 projects=-86 versions=-142 messages=-344
+ORPHANS {"orphan_projects":0,"orphan_versions":0,"orphan_messages":0}

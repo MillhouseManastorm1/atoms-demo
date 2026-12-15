@@ -1,0 +1,17 @@
+=== M2 smoke test — 2026-12-15T18:53:09.998Z ===
+base=http://119.28.7.15 mode=direct
+PASS  bootstrap 200 — status=200
+PASS  workspace cookie issued — cookie=atoms_workspace_token=sO…
+PASS  project list 200 — count=2
+project=p_w5a224690e2b_crash-lab mode=engineer currentVersion=1
+PASS  created a team project — status=201
+
+--- team run: 79680ms, 658 events ---
+event types: run.started, agent.switch, plan, heartbeat, file.start, file.delta, file.end, version.created, run.completed
+PASS  team: Mike produced a brief (plan event) — Add a self-contained pricing section to index.html: a section heading with a sho
+PASS  team: handed over to Alex
+PASS  team: version created — number=2
+PASS  team: run.failed absent
+
+=== runtime header on /api/health: direct ===
+=== RESULT: ALL PASS ===
