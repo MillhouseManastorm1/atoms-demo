@@ -93,3 +93,26 @@ export function saveProjectFiles(
     body: JSON.stringify({ files, label }),
   });
 }
+
+export type RestoreResponse = SaveFilesResponse & {
+  restoredFrom: { id: string; number: number };
+};
+
+/** M3: append-only restore (copies the snapshot into `Version N+1 (restore)`). */
+export function restoreVersion(id: string, versionId: string): Promise<RestoreResponse> {
+  return request<RestoreResponse>(
+    `/api/projects/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: 'POST' },
+  );
+}
+
+/** M3: fork a snapshot into an independent project with a clean conversation. */
+export function remixProject(
+  id: string,
+  input: { versionId?: string; title?: string } = {},
+): Promise<ProjectDetail> {
+  return request<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}/remix`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}

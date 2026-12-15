@@ -5,12 +5,13 @@ import ChatPane, { type LocalMessage, type RunView } from '@/components/chat/Cha
 import HomeView from '@/components/HomeView';
 import { cx, Spinner } from '@/components/ui';
 import CodePane from '@/components/workspace/CodePane';
-import PreviewPane from '@/components/workspace/PreviewPane';
+import PreviewPane, { type ResolveState } from '@/components/workspace/PreviewPane';
 import VersionsPane from '@/components/workspace/VersionsPane';
 import * as api from '@/lib/client/api';
+import { ApiClientError } from '@/lib/client/api';
 import { localId } from '@/lib/client/id';
-import { streamRun } from '@/lib/client/run-stream';
-import type { ProjectDetail, ProjectSummary, RunEvent } from '@/lib/types';
+import { streamRun, type RuntimeErrorPayload } from '@/lib/client/run-stream';
+import type { ProjectDetail, ProjectSummary, RunEvent, VersionSummary } from '@/lib/types';
 
 /**
  * Workspace shell (blueprint v4.1 §1.2 / §6-M1).
@@ -43,6 +44,8 @@ export default function WorkspaceApp() {
   const [localMessages, setLocalMessages] = useState<LocalMessage[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<'create' | 'delete' | null>(null);
+  const [versionsBusy, setVersionsBusy] = useState<'restore' | 'remix' | null>(null);
+  const [resolveState, setResolveState] = useState<ResolveState>({ kind: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
 
   const running = run?.phase === 'running';
@@ -57,6 +60,7 @@ export default function WorkspaceApp() {
     setActivePath(null);
     setRun(null);
     setLocalMessages([]);
+    setResolveState({ kind: 'idle' });
     const next = await api.getProject(id);
     setDetail(next);
     setView('workspace');
@@ -138,6 +142,12 @@ export default function WorkspaceApp() {
       } finally {
         abortRef.current = null;
         await refreshProjects().catch(() => undefined);
+        // Re-read the project so the Preview/Code panes show the committed version
+        // the moment the stream finishes (the run already wrote it atomically).
+        await api
+          .getProject(projectId)
+          .then((refreshed) => setDetail(refreshed))
+          .catch(() => undefined);
       }
     },
     [detail, refreshProjects, running],
@@ -147,6 +157,162 @@ export default function WorkspaceApp() {
     abortRef.current?.abort();
     setRun((previous) => (previous ? { ...previous, phase: 'stopped' } : previous));
   }, []);
+
+  /**
+   * Issue Report → `trigger: "resolve"` (§7.2-6 wiring).
+   *
+   * The bridge payload travels verbatim; the server derives the signature the
+   * circuit breaker counts. A 409 means the breaker is open, and that is rendered
+   * as the "describe the fix manually" state rather than a generic failure. A
+   * `run.failed` inside the stream is the honest failure path (it is what the
+   * server counts), so it is surfaced as well instead of being read as success.
+   */
+  const handleResolve = useCallback(
+    async (error: RuntimeErrorPayload) => {
+      if (!detail || running) return;
+      const projectId = detail.project.id;
+      const runId = localId('run');
+
+      setView('workspace');
+      setLocalMessages((previous) => [
+        ...previous,
+        { id: runId, content: `Resolve · ${error.message}`, at: Date.now() },
+      ]);
+      setRun({
+        id: runId,
+        prompt: `Resolve · ${error.message}`,
+        events: [],
+        phase: 'running',
+        startedAt: Date.now(),
+      });
+      setResolveState({ kind: 'running' });
+      setTab('code');
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const events: RunEvent[] = [];
+
+      try {
+        await streamRun(
+          projectId,
+          {
+            trigger: 'resolve',
+            prompt: 'Fix the runtime error captured from the preview.',
+            runtimeError: error,
+          },
+          controller.signal,
+          {
+            onEvent: (event) => {
+              events.push(event);
+              const snapshot = [...events];
+              setRun((previous) =>
+                previous && previous.id === runId ? { ...previous, events: snapshot } : previous,
+              );
+              if (event.type === 'version.created' || event.type === 'run.completed') {
+                setTab('preview');
+              }
+            },
+          },
+        );
+
+        const aborted = controller.signal.aborted;
+        const failure = events.find((event) => event.type === 'run.failed');
+        const wasAborted = aborted || events.some((event) => event.type === 'run.aborted');
+
+        if (failure) {
+          const message = String(failure.message ?? 'The resolve run failed.');
+          setRun((previous) =>
+            previous && previous.id === runId ? { ...previous, phase: 'failed', error: message } : previous,
+          );
+          setResolveState({ kind: 'failed', message });
+          return;
+        }
+        if (wasAborted) {
+          setRun((previous) =>
+            previous && previous.id === runId ? { ...previous, phase: 'stopped' } : previous,
+          );
+          setResolveState({ kind: 'idle' });
+          return;
+        }
+
+        setRun((previous) =>
+          previous && previous.id === runId && previous.phase === 'running'
+            ? { ...previous, phase: 'completed' }
+            : previous,
+        );
+        const refreshed = await api.getProject(projectId);
+        setDetail(refreshed);
+        setResolveState({ kind: 'idle' });
+        setNotice('Resolved — a new version was committed');
+        await refreshProjects().catch(() => undefined);
+      } catch (err) {
+        const aborted = controller.signal.aborted;
+        const message = err instanceof Error ? err.message : String(err);
+        setRun((previous) =>
+          previous && previous.id === runId
+            ? { ...previous, phase: aborted ? 'stopped' : 'failed', error: message }
+            : previous,
+        );
+        if (!aborted && err instanceof ApiClientError && err.status === 409) {
+          // The signature circuit (§7.2-6): one-click retries are over for this error.
+          setResolveState({ kind: 'blocked', message });
+        } else if (!aborted) {
+          setResolveState({ kind: 'failed', message });
+        }
+      } finally {
+        abortRef.current = null;
+      }
+    },
+    [detail, refreshProjects, running],
+  );
+
+  /** Append-only restore: the server copies the snapshot into `Version N+1 (restore)`. */
+  const handleRestore = useCallback(
+    async (version: VersionSummary) => {
+      if (!detail || versionsBusy) return;
+      setVersionsBusy('restore');
+      try {
+        const restored = await api.restoreVersion(detail.project.id, version.id);
+        const refreshed = await api.getProject(detail.project.id);
+        setDetail(refreshed);
+        setResolveState({ kind: 'idle' });
+        setNotice(
+          `Restored Version ${restored.restoredFrom.number} as Version ${restored.version.number} — every earlier version is still stored`,
+        );
+        await refreshProjects().catch(() => undefined);
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      } finally {
+        setVersionsBusy(null);
+      }
+    },
+    [detail, refreshProjects, versionsBusy],
+  );
+
+  /** Remix: fork the snapshot into a NEW project with a cleared conversation. */
+  const handleRemix = useCallback(
+    async (version: VersionSummary) => {
+      if (!detail || versionsBusy) return;
+      setVersionsBusy('remix');
+      try {
+        const forked = await api.remixProject(detail.project.id, { versionId: version.id });
+        await refreshProjects().catch(() => undefined);
+        setDetail(forked);
+        setView('workspace');
+        setTab('preview');
+        setActivePath(null);
+        setRun(null);
+        setLocalMessages([]);
+        setResolveState({ kind: 'idle' });
+        setNotice(`Remixed Version ${version.number} into a new project (conversation cleared)`);
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : String(err));
+      } finally {
+        setVersionsBusy(null);
+      }
+    },
+    [detail, refreshProjects, versionsBusy],
+  );
 
   const handleSaveFiles = useCallback(
     async (files: Record<string, string>) => {
@@ -311,10 +477,10 @@ export default function WorkspaceApp() {
             </div>
 
             <section
-              className={cx(
-                'flex min-h-0 flex-col bg-white',
-                running && 'ring-2 ring-inset ring-[#4F6BFF]',
-              )}
+              data-testid="workspace-surface"
+              data-following={running ? 'true' : 'false'}
+              className="flex min-h-0 flex-col bg-white"
+              style={running ? { boxShadow: 'inset 0 0 0 2px #4F6BFF' } : undefined}
             >
               <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E7EB] bg-[#F5F4F0] px-3 py-2">
                 <button
@@ -374,7 +540,10 @@ export default function WorkspaceApp() {
                 </nav>
 
                 {running ? (
-                  <span className="flex items-center gap-1.5 rounded-full bg-[#EBF0FF] px-2.5 py-1 text-[11px] font-medium text-[#4F6BFF]">
+                  <span
+                    data-testid="following-agents"
+                    className="flex items-center gap-1.5 rounded-full bg-[#EBF0FF] px-2.5 py-1 text-[11px] font-medium text-[#4F6BFF]"
+                  >
                     <Spinner className="h-3 w-3" />
                     Following agents •
                   </span>
@@ -390,6 +559,8 @@ export default function WorkspaceApp() {
                   projectId={detail.project.id}
                   files={detail.files}
                   onFileOpen={openPath}
+                  resolveState={resolveState}
+                  onResolve={handleResolve}
                 />
               </div>
 
@@ -406,6 +577,9 @@ export default function WorkspaceApp() {
                 <VersionsPane
                   versions={detail.versions}
                   currentVersionId={detail.project.currentVersionId}
+                  busy={versionsBusy}
+                  onRestore={handleRestore}
+                  onRemix={handleRemix}
                   onOpenCode={() => setTab('code')}
                 />
               </div>

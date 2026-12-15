@@ -123,6 +123,7 @@ export default function ChatPane({
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-2.5 shadow-sm">
           <textarea
             value={draft}
+            data-testid="composer-input"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
@@ -153,6 +154,7 @@ export default function ChatPane({
                 type="button"
                 onClick={() => submit(draft)}
                 title="Send"
+                data-testid="composer-send"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F6BFF] text-white disabled:opacity-40"
                 disabled={draft.trim().length === 0}
               >

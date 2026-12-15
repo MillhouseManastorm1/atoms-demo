@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Chip, cx, PlaceholderButton, Spinner } from '@/components/ui';
+import { Chip, cx, Spinner } from '@/components/ui';
+import type { RuntimeErrorPayload } from '@/lib/client/run-stream';
 import type { BridgeStorageSeed } from '@/lib/preview/bridge';
 import { createBridgeToken, guardBridgeMessage, type BridgeMessage } from '@/lib/preview/bridge-guard';
 import { buildSrcDoc, PREVIEW_SANDBOX } from '@/lib/preview/srcdoc';
@@ -22,6 +23,8 @@ type LogEntry = {
   level: string;
   text: string;
   stack?: string;
+  /** Bridge payload kept verbatim: the Resolve run needs the real fields. */
+  raw?: RuntimeErrorPayload;
   at: number;
 };
 
@@ -61,13 +64,29 @@ function writeStorageSeed(projectId: string, seed: BridgeStorageSeed): void {
   }
 }
 
+/** Issue Report → Resolve wiring state, owned by the workspace shell. */
+export type ResolveState =
+  | { kind: 'idle' }
+  | { kind: 'running' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'blocked'; message: string };
+
 export type PreviewPaneProps = {
   projectId: string;
   files: Record<string, string>;
   onFileOpen: (path: string) => void;
+  /** Present once the shell has been asked to resolve something. */
+  resolveState?: ResolveState;
+  onResolve?: (error: RuntimeErrorPayload) => void;
 };
 
-export default function PreviewPane({ projectId, files, onFileOpen }: PreviewPaneProps) {
+export default function PreviewPane({
+  projectId,
+  files,
+  onFileOpen,
+  resolveState = { kind: 'idle' },
+  onResolve,
+}: PreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const logIdRef = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -144,6 +163,13 @@ export default function PreviewPane({ projectId, files, onFileOpen }: PreviewPan
             level: 'error',
             text: `${message.message}${message.source ? ` (${message.source}:${message.line}:${message.column})` : ''}`,
             stack: message.stack || undefined,
+            raw: {
+              message: message.message,
+              source: message.source || undefined,
+              line: message.line || undefined,
+              column: message.column || undefined,
+              stack: message.stack || undefined,
+            },
           });
           break;
         case 'unhandledrejection':
@@ -152,6 +178,7 @@ export default function PreviewPane({ projectId, files, onFileOpen }: PreviewPan
             level: 'error',
             text: `Unhandled rejection: ${message.message}`,
             stack: message.stack || undefined,
+            raw: { message: message.message, stack: message.stack || undefined },
           });
           break;
         case 'storage':
@@ -296,7 +323,9 @@ export default function PreviewPane({ projectId, files, onFileOpen }: PreviewPan
           )}
         </div>
 
-        {firstError ? <IssueReportCard error={firstError} /> : null}
+        {firstError ? (
+          <IssueReportCard error={firstError} resolveState={resolveState} onResolve={onResolve} />
+        ) : null}
       </div>
 
       {showConsole ? (
@@ -362,9 +391,24 @@ export default function PreviewPane({ projectId, files, onFileOpen }: PreviewPan
   );
 }
 
-function IssueReportCard({ error }: { error: LogEntry }) {
+function IssueReportCard({
+  error,
+  resolveState,
+  onResolve,
+}: {
+  error: LogEntry;
+  resolveState: ResolveState;
+  onResolve?: (error: RuntimeErrorPayload) => void;
+}) {
+  const canResolve = Boolean(
+    error.raw && onResolve && resolveState.kind !== 'running' && resolveState.kind !== 'blocked',
+  );
+
   return (
-    <div className="absolute bottom-4 left-4 w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-red-200 bg-white/95 p-3 shadow-lg backdrop-blur" data-testid="issue-report">
+    <div
+      className="absolute bottom-4 left-4 w-[min(30rem,calc(100%-2rem))] rounded-2xl border border-red-200 bg-white/95 p-3 shadow-lg backdrop-blur"
+      data-testid="issue-report"
+    >
       <div className="mb-1 flex items-center gap-2">
         <span className="h-2 w-2 rounded-full bg-red-500" />
         <p className="text-xs font-semibold text-neutral-900">Issue Report</p>
@@ -372,19 +416,58 @@ function IssueReportCard({ error }: { error: LogEntry }) {
           {new Date(error.at).toLocaleTimeString()}
         </span>
       </div>
-      <p className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] text-red-700">
+      <p
+        className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] text-red-700"
+        data-testid="issue-report-message"
+      >
         {error.text}
       </p>
       {error.stack ? (
-        <details className="mt-1">
+        <details className="mt-1" data-testid="issue-report-stack">
           <summary className="cursor-pointer text-[11px] text-neutral-500">stack trace</summary>
           <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] text-neutral-500">
             {error.stack}
           </pre>
         </details>
       ) : null}
+
+      {resolveState.kind === 'blocked' ? (
+        <div
+          className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2"
+          data-testid="issue-resolve-blocked"
+        >
+          <p className="text-[11px] font-semibold text-amber-800">Resolve is paused for this error.</p>
+          <p className="mt-1 text-[11px] text-amber-700">
+            Please describe the intended fix manually in the composer — this error has already failed
+            to resolve twice, so the server stops accepting one-click retries for it.
+          </p>
+          <p className="mt-1 font-mono text-[10px] text-amber-700">{resolveState.message}</p>
+        </div>
+      ) : null}
+
+      {resolveState.kind === 'failed' ? (
+        <div
+          className="mt-2 rounded-xl border border-red-200 bg-red-50 p-2"
+          data-testid="issue-resolve-failed"
+        >
+          <p className="text-[11px] font-semibold text-red-800">The resolve run failed.</p>
+          <p className="mt-1 break-words font-mono text-[10px] text-red-700">{resolveState.message}</p>
+        </div>
+      ) : null}
+
       <div className="mt-2 flex items-center gap-2">
-        <PlaceholderButton milestone="M3">Resolve</PlaceholderButton>
+        <button
+          type="button"
+          onClick={() => {
+            if (error.raw) onResolve?.(error.raw);
+          }}
+          disabled={!canResolve}
+          data-testid="issue-resolve"
+          className="flex items-center gap-1.5 rounded-full bg-[#4F6BFF] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#3B57E8] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {resolveState.kind === 'running' ? <Spinner className="h-3 w-3" /> : null}
+          {resolveState.kind === 'running' ? 'Resolving…' : 'Resolve'}
+        </button>
         <span className="rounded-full border border-[#E5E7EB] bg-[#F7F7F5] px-2 py-0.5 text-[10px] text-neutral-500">
           captured from preview runtime
         </span>

@@ -51,6 +51,22 @@ function toProjectSummary(row: ProjectRow, currentVersionNumber: number | null):
   };
 }
 
+/** Human label when the caller does not supply one (§M1 manual, §M2 ai, §M3 restore/remix). */
+function defaultVersionLabel(source: VersionSource, number: number): string {
+  switch (source) {
+    case 'ai':
+      return `AI · Version ${number}`;
+    case 'restore':
+      return `Restore · Version ${number}`;
+    case 'remix':
+      return `Remix · Version ${number}`;
+    case 'seed':
+      return `Seed · Version ${number}`;
+    default:
+      return `Manual edit · Version ${number}`;
+  }
+}
+
 function toVersionSummary(row: VersionRow): VersionSummary {
   return {
     id: row.id,
@@ -235,6 +251,142 @@ export async function saveManualVersion(
 }
 
 /* -------------------------------------------------------------------------- */
+/* Restore / Remix (§6-M3 / P1)                                                */
+/* -------------------------------------------------------------------------- */
+
+export type VersionSnapshot = {
+  version: VersionSummary;
+  files: Record<string, string>;
+};
+
+/** One stored snapshot, scoped so a foreign project's version id is simply absent. */
+export async function getVersionSnapshot(
+  workspaceId: string,
+  projectId: string,
+  versionId: string,
+): Promise<VersionSnapshot> {
+  const db = getDb();
+  const project = await findProjectRow(workspaceId, projectId);
+  const rows = await db
+    .select()
+    .from(versions)
+    .where(and(eq(versions.id, versionId), eq(versions.projectId, project.id)))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    throw new AppError('NOT_FOUND', 'Version not found in this project.');
+  }
+  return { version: toVersionSummary(row), files: row.filesJson };
+}
+
+export type RestoreResult = AppendVersionResult & {
+  /** The snapshot that was copied; still stored, still reachable. */
+  restoredFrom: { id: string; number: number };
+};
+
+/**
+ * Append-only restore (v4.1 P1 row): the target snapshot is COPIED into
+ * `Version N+1 (source: "restore")`. Nothing is renumbered, rewritten or
+ * deleted, so the history stays complete — and because the append goes through
+ * `appendVersionInTx()`, the number comes from `COALESCE(MAX(number),0)+1`
+ * under the project row lock instead of `current.number + 1` (which would have
+ * handed out an existing number after any earlier restore).
+ */
+export async function restoreVersion(
+  workspaceId: string,
+  projectId: string,
+  versionId: string,
+): Promise<RestoreResult> {
+  const snapshot = await getVersionSnapshot(workspaceId, projectId, versionId);
+  const label = `Restored from Version ${snapshot.version.number}`;
+
+  const appended = await appendVersionInTx(workspaceId, projectId, {
+    files: snapshot.files,
+    source: 'restore',
+    label,
+    prompt: '',
+    messages: ({ id, number }) => [
+      {
+        role: 'system',
+        agent: null,
+        content: `Restored Version ${snapshot.version.number} as Version ${number}. Every earlier version is still stored: the chain is append-only.`,
+        events: [{ type: 'version.created', versionId: id, number, source: 'restore', label }],
+        linkToVersion: true,
+      },
+    ],
+  });
+
+  return { ...appended, restoredFrom: { id: snapshot.version.id, number: snapshot.version.number } };
+}
+
+export type RemixInput = {
+  /** Snapshot to fork; defaults to the project's current version. */
+  versionId?: string;
+  title?: string;
+};
+
+/**
+ * Remix (v4.1 P1 row): fork a snapshot into a NEW project.
+ *
+ * The clone gets its own project id and its own version 1 (`source: "remix"`) and
+ * carries no message history at all, so the copied context cannot leak back into
+ * the original conversation. The source project is only read here — not a single
+ * row of it is updated, which is what "修改新项目不影响原项目" rests on.
+ */
+export async function remixProject(
+  workspaceId: string,
+  projectId: string,
+  input: RemixInput = {},
+): Promise<ProjectDetail> {
+  const db = getDb();
+  const source = await findProjectRow(workspaceId, projectId);
+
+  const existing = await countProjects(workspaceId);
+  if (existing >= MAX_PROJECTS_PER_WORKSPACE) {
+    throw new AppError(
+      'CONFLICT',
+      `This workspace already holds the maximum of ${MAX_PROJECTS_PER_WORKSPACE} projects. Delete one first.`,
+    );
+  }
+
+  const targetVersionId = input.versionId ?? source.currentVersionId;
+  if (!targetVersionId) {
+    throw new AppError('CONFLICT', 'This project has no version to remix yet.');
+  }
+  const snapshot = await getVersionSnapshot(workspaceId, projectId, targetVersionId);
+
+  const remixId = `p_${crypto.randomUUID()}`;
+  const remixVersionId = `${remixId}__v1`;
+  const title = (input.title?.trim() || `${source.title} (remix)`).slice(0, 120);
+  const label = `Remix of Version ${snapshot.version.number}`;
+
+  await db.transaction(async (tx) => {
+    await tx.insert(projects).values({
+      id: remixId,
+      workspaceId,
+      seedKey: null,
+      title,
+      mode: source.mode,
+      currentVersionId: remixVersionId,
+      remixOfProjectId: projectId,
+    });
+    await tx.insert(versions).values({
+      id: remixVersionId,
+      projectId: remixId,
+      number: 1,
+      source: 'remix',
+      label,
+      prompt: '',
+      filesJson: snapshot.files,
+      summaryJson: { added: Object.keys(snapshot.files), modified: [], removed: [] },
+    });
+    // No messages by design: the remix starts with a clean conversation.
+  });
+
+  return getProjectDetail(workspaceId, remixId);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Atomic append (§7.1)                                                        */
 /* -------------------------------------------------------------------------- */
 
@@ -322,11 +474,7 @@ export async function appendVersionInTx(
       removed: diff.files.filter((file) => file.status === 'removed').map((file) => file.path),
     };
 
-    const label =
-      input.label ??
-      (input.source === 'ai'
-        ? `AI · Version ${nextNumber}`
-        : `Manual edit · Version ${nextNumber}`);
+    const label = input.label ?? defaultVersionLabel(input.source, nextNumber);
 
     const [insertedVersion] = await tx
       .insert(versions)

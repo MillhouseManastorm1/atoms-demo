@@ -186,4 +186,40 @@ describe('RuntimeGuard — resolve signature circuit', () => {
     const lease = guard.acquire(request('w_1', { trigger: 'prompt', projectId: 'p_1' }));
     lease.release();
   });
+
+  it('a success between two failures keeps the counter below the threshold (M3 clear)', () => {
+    const guard = makeGuard();
+    const resolveRequest = () =>
+      request('w_1', { trigger: 'resolve', projectId: 'p_1', errorSignature: 'sig-a' });
+
+    guard.acquire(resolveRequest()).release();
+    guard.recordResolveOutcome('p_1', 'sig-a', false); // 1 failure
+    guard.acquire(resolveRequest()).release();
+    guard.recordResolveOutcome('p_1', 'sig-a', true); // cleared by the successful fix
+    guard.acquire(resolveRequest()).release();
+    guard.recordResolveOutcome('p_1', 'sig-a', false); // 1 failure again — not the third
+
+    // Without the clear this call would be the third consecutive failure -> 409.
+    const retry = guard.acquire(resolveRequest());
+    retry.release();
+    expect(guard.snapshot().resolveFailures['p_1|sig-a']).toBe(1);
+  });
+
+  it('keeps the resolve counter per project', () => {
+    const guard = makeGuard();
+    guard.recordResolveOutcome('p_1', 'sig-a', false);
+    guard.recordResolveOutcome('p_1', 'sig-a', false);
+
+    expect(
+      statusOf(() =>
+        guard.acquire(request('w_1', { trigger: 'resolve', projectId: 'p_1', errorSignature: 'sig-a' })),
+      ),
+    ).toEqual({ code: 'CONFLICT', status: 409 });
+
+    // Same signature on another project is untouched.
+    const other = guard.acquire(
+      request('w_2', { trigger: 'resolve', projectId: 'p_2', errorSignature: 'sig-a' }),
+    );
+    other.release();
+  });
 });

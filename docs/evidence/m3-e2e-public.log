@@ -1,0 +1,61 @@
+=== M3 sweep — 2026-12-15T19:48:13.125Z ===
+base=http://119.28.7.15 mock_llm=1 expected
+PASS  health reports mode=mock — status=200 mode=mock
+PASS  bootstrap 200 — status=200
+workspace=w_b89641bb-c50e-417f-b74a-1fb3ed7f59b3
+PASS  workspace id minted
+PASS  crash-lab fixture project present — projects=2
+PASS  fixture still contains the unguarded lookup
+project=p_wb89641bbc50_crash-lab version=1 files=3
+
+--- gate 1: Issue Report resolve fixes the fixture in one click ---
+PASS  resolve run accepted — status=200
+PASS  resolve emitted version.created
+PASS  resolve did not emit run.failed
+PASS  version count grew by one — 1 -> 2
+PASS  streamed version number matches the stored one — stream=2 stored=2
+PASS  current_version_id points at the new version
+PASS  stored app.js now carries the null guard
+PASS  a real diff was computed for the fix
+
+--- gate 2: two failed resolves open the signature circuit (409) ---
+PASS  attempt 1 failed for real — status=200 code=UPSTREAM_FAILED
+PASS  attempt 2 failed for real — status=200 code=UPSTREAM_FAILED
+PASS  failed resolves wrote no version
+PASS  attempt 3 is rejected with 409 — status=409 code=CONFLICT
+PASS  the 409 body carries code=CONFLICT
+PASS  the 409 message tells the user to describe the fix manually — This error has already failed to resolve 2 times. Describe the intended fix manually instead.
+
+--- gate 3: a success clears the counter (plan 1,3 proves the reset) ---
+PASS  attempt 1 failed (counter = 1) — code=UPSTREAM_FAILED
+PASS  attempt 2 succeeded and cleared the counter — status=200
+PASS  attempt 3 failed (counter = 1, not 3) — code=UPSTREAM_FAILED
+PASS  attempt 4 is allowed — the success reset the counter (it would be 409 otherwise) — status=200
+PASS  attempt 4 committed a version
+
+--- gate 4: append-only Restore ---
+PASS  restore accepted — status=200
+PASS  restore appended N+1 — n=5 max_before=4
+PASS  restore version source is "restore"
+PASS  restore reports the snapshot it copied
+PASS  every earlier version is still stored — 1,2,3,4,5
+PASS  current_version_id moved to the restore version
+PASS  a second restore keeps numbering monotonic (no reuse) — 5 -> 6
+
+--- gate 5: Remix forks an isolated project ---
+PASS  remix created a project — status=201
+PASS  the remix has its own project id — p_wb89641bbc50_crash-lab -> p_d9f2a905-e74c-4f39-8e7f-9eda5c5693f7
+PASS  the remix starts at Version 1
+PASS  the remix version source is "remix"
+PASS  the remix has an empty conversation — messages=0
+PASS  the remix snapshot equals the source snapshot
+PASS  the fork accepts a manual edit — status=200
+PASS  the fork accepts a real generation run
+PASS  the source project is byte-identical after editing the fork
+
+--- cleanup ---
+PASS  the throwaway remix project was deleted — status=200
+PASS  the remix project is gone from the project list
+
+workspace_created_by_this_run=w_b89641bb-c50e-417f-b74a-1fb3ed7f59b3
+=== RESULT: ALL PASS (42 checks) ===

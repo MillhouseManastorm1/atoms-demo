@@ -1,0 +1,99 @@
+=== M3 browser gate — 2026-12-15T20:21:39.959Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9334 ===
+
+=== Load the workbench ===
+[
+  {
+    "id": "p_w3f3659c426a_crash-lab",
+    "title": "Crash Lab — runtime error fixture"
+  },
+  {
+    "id": "p_w3f3659c426a_lumen-roasters",
+    "title": "Lumen Roasters"
+  }
+]
+[PASS] both seed projects are listed — 2 projects
+[PASS] the Crash Lab fixture is present — Crash Lab — runtime error fixture
+
+=== GATE M3-1 — opening the fixture makes Issue Report appear by itself ===
+{
+  "message": "Uncaught TypeError: Cannot read properties of null (reading 'addEventListener') (about:srcdoc:265:10)",
+  "hasStack": true,
+  "stackText": "TypeError: Cannot read properties of null (reading 'addEventListener')\n    at HTMLDocument.initCart (about:srcdoc:265:10)"
+}
+[PASS] Issue Report appeared without any user action
+[PASS] it carries the real TypeError message — Uncaught TypeError: Cannot read properties of null (reading 'addEventListener') (about:srcdoc:265:10)
+[PASS] the stack is expandable and non-empty — TypeError: Cannot read properties of null (reading 'addEventListener')
+    at HTMLDocument.initCart 
+
+=== GATE M3-2 — Resolve: follow indicator, Code → Preview, fixture fixed ===
+{
+  "capsule": "Following agents •",
+  "following": "true",
+  "boxShadow": "rgb(79, 107, 255) 0px 0px 0px 2px inset"
+}
+[PASS] `Following agents •` capsule is lit during the run
+[PASS] the workspace carries the 2px #4F6BFF focus border — rgb(79, 107, 255) 0px 0px 0px 2px inset
+[PASS] the pane switches to Code while the agent writes
+{
+  "issue": false,
+  "version": "v2 · 3 files",
+  "previewActive": true,
+  "follow": {
+    "capsule": null,
+    "following": "false",
+    "boxShadow": "none"
+  }
+}
+[PASS] the Issue Report is gone after the fix
+[PASS] the workspace returned to Preview on completion
+[PASS] a new version is current — v1 · 3 files -> v2 · 3 files
+[PASS] the follow indicator is off again
+
+=== GATE M3-3 — a normal generation follows the same loop ===
+[PASS] generation lights the capsule
+[PASS] generation paints the blue focus border
+[PASS] generation switches to Code
+[PASS] generation ends on Preview with the result
+
+=== GATE M3-4 — Versions drawer: light-blue cards, Restore, Remix ===
+{
+  "count": 3,
+  "background": "rgb(235, 240, 255)",
+  "borderColor": "rgba(79, 107, 255, 0.6)",
+  "numbers": [
+    "3",
+    "2",
+    "1"
+  ],
+  "restoreButtons": 3,
+  "remixButtons": 3
+}
+[PASS] version cards use the light blue #EBF0FF surface — rgb(235, 240, 255)
+[PASS] version cards use the #4F6BFF/60 border — rgba(79, 107, 255, 0.6)
+[PASS] every card exposes Restore and Remix
+[PASS] Restore appended a new version card — 3 -> 4
+[PASS] the restored version became current and is labelled "restore" — Version 4 RESTORE current 12/16/2026, 3:22:14 AM Restored from Version 1 ↺ Restore ⑂ Remix
+{
+  "options": [
+    "Crash Lab — runtime error fixture (remix)",
+    "Crash Lab — runtime error fixture",
+    "Lumen Roasters"
+  ],
+  "selected": "p_2bcd4108-6c78-4f21-bf33-e4e5391b584b",
+  "messages": 0
+}
+[PASS] Remix created a third project and switched to it — Crash Lab — runtime error fixture (remix) | Crash Lab — runtime error fixture | Lumen Roasters
+[PASS] the remix conversation is empty — chat-message=0
+
+=== GATE M3-5 — two failures open the circuit and the UI asks for a manual description ===
+[PASS] probe project seeded with a genuinely throwing script — project=p_45d1c03b-3010-4d52-beba-569a6b58b937 version=2
+[PASS] the probe error is captured by the bridge — Uncaught Error: MOCK_FORCE_FAILURE:1,2 breaker probe (about:srcdoc:151:1)
+[PASS] attempt 1 fails and the card says so — The resolve run failed.MOCK_LLM=1 forced a resolve failure on attempt 1 (plan 1,2). Deterministic test-double path used 
+[PASS] attempt 2 fails and the card says so — The resolve run failed.MOCK_LLM=1 forced a resolve failure on attempt 2 (plan 1,2). Deterministic test-double path used 
+[PASS] attempt 3 is stopped by the signature circuit — Resolve is paused for this error.Please describe the intended fix manually in the composer — this error has already failed to resolve twice, so the server stops
+[PASS] the block asks the user to describe the fix manually
+[PASS] the block quotes the server reason
+[PASS] the Resolve button is disabled once the circuit is open — disabled=true
+[PASS] the probe project was deleted (DELETE 200, re-read 404) — delete=200 reread=404
+
+=== RESULT: ALL PASS (32 checks) ===

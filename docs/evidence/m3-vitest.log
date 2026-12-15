@@ -1,0 +1,20 @@
+=== M3 gate: vitest run (unit; DB suite gated on TEST_DATABASE_URL) — 2026-12-16T03:12:02+07:00 ===
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/runtime/__tests__/context.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/resolve-signature.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 10[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/retry-prompt.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/parser.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 30[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/files-merge.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/mock-resolve.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 32[2mms[22m[39m
+ [2m[90m↓[39m[22m src/lib/db/__tests__/versions.integration.test.ts [2m([22m[2m4 tests[22m[2m | [22m[33m4 skipped[39m[2m)[22m
+
+[2m Test Files [22m [1m[32m7 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (8)[39m
+[2m      Tests [22m [1m[32m59 passed[39m[22m[2m | [22m[33m4 skipped[39m[90m (63)[39m
+[2m   Start at [22m 03:12:04
+[2m   Duration [22m 1.96s[2m (transform 1.10s, setup 0ms, collect 3.58s, tests 151ms, environment 5ms, prepare 3.04s)[22m
+
+vitest_exit=0
