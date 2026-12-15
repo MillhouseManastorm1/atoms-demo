@@ -258,6 +258,12 @@ export const SEED_PROMPT = [
   'system fonts only, no external assets, no CDN. Keep all three files together under 9,000 characters.',
 ].join(' ');
 
+/** Second real run on the same project: gives the seed a genuine two-step history. */
+export const SEED_POLISH_PROMPT =
+  'Add a search box directly above the talk grid that filters talks by title or speaker as you type, ' +
+  'case-insensitively, and shows how many talks match the current filter and search together. ' +
+  'Keep the existing status cycling and stat strip working exactly as they do now.';
+
 async function modeSeed() {
   header({ mode: 'seed' });
   const session = new Session();
@@ -286,10 +292,23 @@ async function modeSeed() {
   check(Boolean(summary.created), 'version.created emitted', summary.created ? `n=${summary.created.number}` : '');
   log(`      files written: ${summary.bytes.join(', ') || '(none)'}`);
 
+  const polish = await session.run(
+    projectId,
+    { prompt: SEED_POLISH_PROMPT, trigger: 'prompt' },
+    'seed-polish',
+  );
+  const polishSummary = summarizeRun(polish.events);
+  check(polish.status === 200, 'polish stream HTTP 200', `status=${polish.status}`);
+  check(!polishSummary.failure, 'polish no run.failed', polishSummary.failure ? String(polishSummary.failure.message) : '');
+  check(Boolean(polishSummary.created), 'polish committed a version', polishSummary.created ? `n=${polishSummary.created.number}` : '');
+  log(`      polish changed: ${polishSummary.bytes.join(', ') || '(none)'}`);
+
   const detail = await projectDetail(session, projectId);
   const version = detail.version;
   check(Boolean(version), 'current version present', version ? `v${version.number} source=${version.source}` : '');
   check(version?.source === 'ai', 'version source is "ai" (real pipeline, not seed)', `source=${version?.source}`);
+  check(detail.versions.length >= 3, 'seed history has starter + 2 real runs', `versions=${detail.versions.map((v) => `${v.number}:${v.source}`).join(',')}`);
+  check(Boolean(detail.diff && detail.diff.files.length > 0), 'a real diff exists between the last two versions', detail.diff ? `${detail.diff.files.length} file(s) +${detail.diff.additions}/-${detail.diff.deletions}` : '');
   const assistant = [...detail.messages].reverse().find((message) => message.role === 'assistant');
   check(Boolean(assistant), 'assistant message stored', assistant ? `agent=${assistant.agent}` : '');
   check(
@@ -304,10 +323,11 @@ async function modeSeed() {
       capturedAt: stamp(),
       base: BASE,
       runId: result.runId,
+      polishRunId: polish.runId,
       runtime: result.runtimeName,
       model: healthBody?.llm?.model ?? null,
       project: { id: projectId, title: detail.project.title, mode: detail.project.mode },
-      prompt: SEED_PROMPT,
+      prompts: { seed: SEED_PROMPT, polish: SEED_POLISH_PROMPT },
       version: { number: version.number, source: version.source, label: version.label, prompt: version.prompt },
       versions: detail.versions.map((entry) => ({
         number: entry.number,
@@ -318,6 +338,7 @@ async function modeSeed() {
         createdAt: entry.createdAt,
       })),
       files: detail.files,
+      diff: detail.diff,
       messages: detail.messages.map((message) => ({
         role: message.role,
         agent: message.agent,
@@ -335,7 +356,8 @@ async function modeSeed() {
   }
 
   log('');
-  log(`# event types: ${eventTypes(result.events)}`);
+  log(`# event types (seed): ${eventTypes(result.events)}`);
+  log(`# event types (polish): ${eventTypes(polish.events)}`);
   return { passes, failures };
 }
 

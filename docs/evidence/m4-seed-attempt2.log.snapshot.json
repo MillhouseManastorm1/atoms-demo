@@ -1,0 +1,3202 @@
+{
+  "capturedAt": "2026-12-15T20:48:04.841Z",
+  "base": "http://119.28.7.15",
+  "runId": "913f15cd-e910-4b29-bb99-09a940ba3542",
+  "runtime": "direct",
+  "model": null,
+  "project": {
+    "id": "p_2d83db3e-4101-4783-b6bf-a4aae5355eaa",
+    "title": "Crewboard",
+    "mode": "team"
+  },
+  "prompt": "Build \"Crewboard\", a single-page conference talk tracker for a small internal tech conference. Use exactly three files: index.html, styles.css, app.js. Structure: a top bar with the event name \"Crewboard 2026\", the date and a small \"Internal\" badge; a stat strip with three cards (Talks, Confirmed, Minutes); a filter row (All / Idea / Drafted / Rehearsed); a responsive grid of talk cards; an \"Add a talk\" form below the grid. Each talk card shows a track label, the title in a serif face, a one-line speaker name, a duration and a status pill. Clicking a card cycles its status: Idea -> Drafted -> Rehearsed -> Idea. The add-talk form takes a title, a speaker and a duration, appends a card and recalculates the stat strip. Persist the talks in localStorage so a reload keeps them. Style: warm paper background (#F7F7F5), one accent colour #4F6BFF, generous spacing, 1px #E5E7EB borders, system fonts only, no external assets, no CDN. Keep all three files together under 9,000 characters.",
+  "version": {
+    "number": 2,
+    "source": "ai",
+    "label": "AI · Build \"Crewboard\", a single-page conference talk",
+    "prompt": "Build \"Crewboard\", a single-page conference talk tracker for a small internal tech conference. Use exactly three files: index.html, styles.css, app.js. Structure: a top bar with the event name \"Crewboard 2026\", the date and a small \"Internal\" badge; a stat strip with three cards (Talks, Confirmed, Minutes); a filter row (All / Idea / Drafted / Rehearsed); a responsive grid of talk cards; an \"Add a talk\" form below the grid. Each talk card shows a track label, the title in a serif face, a one-line speaker name, a duration and a status pill. Clicking a card cycles its status: Idea -> Drafted -> Rehearsed -> Idea. The add-talk form takes a title, a speaker and a duration, appends a card and recalculates the stat strip. Persist the talks in localStorage so a reload keeps them. Style: warm paper background (#F7F7F5), one accent colour #4F6BFF, generous spacing, 1px #E5E7EB borders, system fonts only, no external assets, no CDN. Keep all three files together under 9,000 characters."
+  },
+  "versions": [
+    {
+      "number": 1,
+      "source": "seed",
+      "label": "Initial scaffold",
+      "prompt": "",
+      "summary": {
+        "added": [
+          "index.html"
+        ],
+        "removed": [],
+        "modified": []
+      },
+      "createdAt": "2026-12-15T20:46:30.501Z"
+    },
+    {
+      "number": 2,
+      "source": "ai",
+      "label": "AI · Build \"Crewboard\", a single-page conference talk",
+      "prompt": "Build \"Crewboard\", a single-page conference talk tracker for a small internal tech conference. Use exactly three files: index.html, styles.css, app.js. Structure: a top bar with the event name \"Crewboard 2026\", the date and a small \"Internal\" badge; a stat strip with three cards (Talks, Confirmed, Minutes); a filter row (All / Idea / Drafted / Rehearsed); a responsive grid of talk cards; an \"Add a talk\" form below the grid. Each talk card shows a track label, the title in a serif face, a one-line speaker name, a duration and a status pill. Clicking a card cycles its status: Idea -> Drafted -> Rehearsed -> Idea. The add-talk form takes a title, a speaker and a duration, appends a card and recalculates the stat strip. Persist the talks in localStorage so a reload keeps them. Style: warm paper background (#F7F7F5), one accent colour #4F6BFF, generous spacing, 1px #E5E7EB borders, system fonts only, no external assets, no CDN. Keep all three files together under 9,000 characters.",
+      "summary": {
+        "added": [
+          "app.js",
+          "styles.css"
+        ],
+        "removed": [],
+        "modified": [
+          "index.html"
+        ]
+      },
+      "createdAt": "2026-12-15T20:48:04.192Z"
+    }
+  ],
+  "files": {
+    "app.js": "(function(){\nvar KEY='crewboard2026';\nvar NEXT={Idea:'Drafted',Drafted:'Rehearsed',Rehearsed:'Idea'};\nvar TRACKS=['Platform Reliability','Design Systems','Data & Storage','Applied AI','Engineering Culture'];\nvar SEED=[\n{t:'Taming the 4am Alert',s:'Marcus Oyelaran',d:20,tr:'Platform Reliability',st:'Rehearsed'},\n{t:'Designing for the Edge Case',s:'Priya Raman',d:25,tr:'Design Systems',st:'Rehearsed'},\n{t:'Why Our Migrations Keep Failing',s:'Dana Kowalczyk',d:30,tr:'Data & Storage',st:'Drafted'},\n{t:'Small Models, Big Decisions',s:'Ibrahim Sato',d:20,tr:'Applied AI',st:'Drafted'},\n{t:'Onboarding: The First Ten Minutes',s:'Elena Vasquez',d:15,tr:'Engineering Culture',st:'Idea'},\n{t:'Zero Downtime, No Dread',s:'Tom Bergstrom',d:25,tr:'Platform Reliability',st:'Idea'}\n];\nvar grid=document.getElementById('grid');\nvar form=document.getElementById('add');\nvar filters=document.getElementById('filters');\nvar filter='All';\nvar talks=load();\nsave();\nrender();\n\nfunction load(){\n  try{\n    var raw=localStorage.getItem(KEY);\n    if(raw){var d=JSON.parse(raw);if(Array.isArray(d))return d;}\n  }catch(e){}\n  return SEED.map(function(x){return{t:x.t,s:x.s,d:x.d,tr:x.tr,st:x.st};});\n}\nfunction save(){try{localStorage.setItem(KEY,JSON.stringify(talks));}catch(e){}}\nfunction esc(s){\n  return String(s).replace(/[&<>\"']/g,function(c){\n    return{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c];\n  });\n}\nfunction stat(){\n  document.getElementById('s-talks').textContent=talks.length;\n  document.getElementById('s-conf').textContent=talks.filter(function(t){return t.st==='Rehearsed';}).length;\n  document.getElementById('s-min').textContent=talks.reduce(function(a,t){return a+(Number(t.d)||0);},0);\n}\nfunction render(){\n  var list=talks.filter(function(t){return filter==='All'||t.st===filter;});\n  grid.innerHTML=list.length?list.map(function(t){\n    var i=talks.indexOf(t);\n    return '<article class=\"card\" tabindex=\"0\" role=\"button\" data-i=\"'+i+'\" aria-label=\"'+esc(t.t)+', '+t.st+'. Activate to change status.\">'+\n      '<span class=\"track\">'+esc(t.tr)+'</span>'+\n      '<h3>'+esc(t.t)+'</h3>'+\n      '<p class=\"speaker\">'+esc(t.s)+'</p>'+\n      '<div class=\"meta\"><span class=\"dur\">'+(Number(t.d)||0)+' min</span><span class=\"pill '+String(t.st).toLowerCase()+'\">'+esc(t.st)+'</span></div>'+\n      '</article>';\n  }).join(''):'<p class=\"empty\">No talks in this view yet.</p>';\n  stat();\n}\nfunction cycle(i){\n  var t=talks[i];\n  if(!t)return;\n  t.st=NEXT[t.st]||'Idea';\n  save();\n  render();\n  var c=grid.querySelector('[data-i=\"'+i+'\"]');\n  if(c)c.focus();\n}\ngrid.addEventListener('click',function(e){\n  var c=e.target.closest('.card');\n  if(c)cycle(Number(c.dataset.i));\n});\ngrid.addEventListener('keydown',function(e){\n  if(e.key!=='Enter'&&e.key!==' ')return;\n  var c=e.target.closest('.card');\n  if(!c)return;\n  e.preventDefault();\n  cycle(Number(c.dataset.i));\n});\nfilters.addEventListener('click',function(e){\n  var b=e.target.closest('.fbtn');\n  if(!b)return;\n  filter=b.dataset.f;\n  Array.prototype.forEach.call(filters.querySelectorAll('.fbtn'),function(x){\n    x.classList.toggle('on',x===b);\n  });\n  render();\n});\nform.addEventListener('submit',function(e){\n  e.preventDefault();\n  var ft=document.getElementById('f-title');\n  var fs=document.getElementById('f-speaker');\n  var fd=document.getElementById('f-dur');\n  var title=ft.value.trim(),speaker=fs.value.trim(),d=Math.round(Number(fd.value));\n  if(!title||!speaker||!isFinite(d)||d<1)return;\n  talks.push({t:title,s:speaker,d:d,tr:TRACKS[talks.length%TRACKS.length],st:'Idea'});\n  save();\n  form.reset();\n  render();\n});\n})();\n",
+    "index.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Crewboard 2026</title>\n<link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n<div class=\"wrap\">\n<header class=\"top\">\n<h1>Crewboard 2026</h1>\n<span class=\"date\">March 12, 2026</span>\n<span class=\"badge\">Internal</span>\n</header>\n<section class=\"stats\" aria-label=\"Event stats\">\n<div class=\"stat\"><span class=\"num\" id=\"s-talks\">0</span><span class=\"lbl\">Talks</span></div>\n<div class=\"stat\"><span class=\"num\" id=\"s-conf\">0</span><span class=\"lbl\">Confirmed</span></div>\n<div class=\"stat\"><span class=\"num\" id=\"s-min\">0</span><span class=\"lbl\">Minutes</span></div>\n</section>\n<div class=\"filters\" id=\"filters\" role=\"group\" aria-label=\"Filter talks by status\">\n<button type=\"button\" class=\"fbtn on\" data-f=\"All\">All</button>\n<button type=\"button\" class=\"fbtn\" data-f=\"Idea\">Idea</button>\n<button type=\"button\" class=\"fbtn\" data-f=\"Drafted\">Drafted</button>\n<button type=\"button\" class=\"fbtn\" data-f=\"Rehearsed\">Rehearsed</button>\n</div>\n<main class=\"grid\" id=\"grid\" aria-live=\"polite\"></main>\n<form class=\"add\" id=\"add\">\n<h2>Add a talk</h2>\n<div class=\"row\">\n<label>Title<input id=\"f-title\" type=\"text\" placeholder=\"e.g. Taming the 4am Alert\" required></label>\n<label>Speaker<input id=\"f-speaker\" type=\"text\" placeholder=\"Speaker name\" required></label>\n<label>Duration<input id=\"f-dur\" type=\"number\" min=\"1\" step=\"1\" placeholder=\"20\" required></label>\n<button type=\"submit\" class=\"submit\">Add talk</button>\n</div>\n</form>\n</div>\n<script src=\"app.js\"></script>\n</body>\n</html>\n",
+    "styles.css": "*{box-sizing:border-box}\nbody{margin:0;background:#F7F7F5;color:#111827;font:16px/1.5 ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}\n.wrap{max-width:1080px;margin:0 auto;padding:40px 32px 64px}\n.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:32px}\n.top h1{margin:0;font-size:1.125rem;font-weight:600;letter-spacing:-.01em}\n.date{color:#6B7280;font-size:.875rem}\n.badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6B7280;background:#fff;border:1px solid #E5E7EB;border-radius:999px;padding:2px 9px}\n.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px}\n.stat{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #E5E7EB;border-radius:10px;padding:18px 20px}\n.num{font-size:1.75rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}\n.lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B7280}\n.filters{display:inline-flex;gap:4px;padding:4px;margin-bottom:28px;background:#fff;border:1px solid #E5E7EB;border-radius:999px}\n.fbtn{font:inherit;font-size:.8125rem;color:#6B7280;background:none;border:0;border-radius:999px;padding:7px 16px;cursor:pointer;transition:background-color .13s,color .13s}\n.fbtn:hover{color:#111827}\n.fbtn.on{background:#4F6BFF;color:#fff}\n.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:40px}\n.card{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid #E5E7EB;border-radius:10px;padding:20px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .13s,background-color .13s}\n.card:hover{border-color:#4F6BFF}\n.card:focus-visible{outline:2px solid #4F6BFF;outline-offset:2px}\n.track{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6B7280}\n.card h3{margin:0;font-family:Georgia,\"Times New Roman\",serif;font-size:1.25rem;line-height:1.2;font-weight:400}\n.speaker{margin:0;font-size:.875rem;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n.meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}\n.dur{font-size:.8125rem;color:#6B7280}\n.pill{font-size:11px;font-weight:600;letter-spacing:.04em;border-radius:999px;padding:3px 10px}\n.pill.idea{background:#F3F4F6;color:#6B7280}\n.pill.drafted{background:#E5E7EB;color:#111827}\n.pill.rehearsed{background:#4F6BFF;color:#fff}\n.empty{grid-column:1/-1;margin:0;font-size:.875rem;color:#6B7280}\n.add{background:#fff;border:1px solid #E5E7EB;border-radius:10px;padding:20px}\n.add h2{margin:0 0 14px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#6B7280}\n.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}\n.row label{flex:1 1 180px;display:flex;flex-direction:column;gap:6px;font-size:.75rem;color:#6B7280}\n.row input{width:100%;font:inherit;font-size:.9375rem;color:#111827;background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:9px 11px;transition:border-color .13s}\n.row input:focus{outline:none;border-color:#4F6BFF;box-shadow:0 0 0 3px rgba(79,107,255,.15)}\n.submit{font:inherit;font-size:.875rem;font-weight:600;background:#4F6BFF;color:#fff;border:0;border-radius:8px;padding:11px 20px;cursor:pointer;transition:background-color .13s}\n.submit:hover{background:#3F58D8}\n@media (max-width:720px){.wrap{padding:28px 20px 48px}.stats{grid-template-columns:1fr}.filters{flex-wrap:wrap}.row{flex-direction:column;align-items:stretch}.submit{width:100%}}\n"
+  },
+  "messages": [
+    {
+      "role": "user",
+      "agent": null,
+      "content": "Build \"Crewboard\", a single-page conference talk tracker for a small internal tech conference. Use exactly three files: index.html, styles.css, app.js. Structure: a top bar with the event name \"Crewboard 2026\", the date and a small \"Internal\" badge; a stat strip with three cards (Talks, Confirmed, Minutes); a filter row (All / Idea / Drafted / Rehearsed); a responsive grid of talk cards; an \"Add a talk\" form below the grid. Each talk card shows a track label, the title in a serif face, a one-line speaker name, a duration and a status pill. Clicking a card cycles its status: Idea -> Drafted -> Rehearsed -> Idea. The add-talk form takes a title, a speaker and a duration, appends a card and recalculates the stat strip. Persist the talks in localStorage so a reload keeps them. Style: warm paper background (#F7F7F5), one accent colour #4F6BFF, generous spacing, 1px #E5E7EB borders, system fonts only, no external assets, no CDN. Keep all three files together under 9,000 characters.",
+      "events": [],
+      "versionNumber": 2
+    },
+    {
+      "role": "assistant",
+      "agent": "Alex",
+      "content": "Crewboard is now a real three-file app: index.html holds the top bar, stat strip, filter row, empty grid and add-talk form; styles.css handles the warm-paper look with hairline borders, the serif talk titles and the single #4F6BFF accent; app.js renders every card from one talk array, seeds six sample talks on first run, persists to localStorage, cycles Idea → Drafted → Rehearsed on click or Enter/Space, filters the grid without touching the global stats, and appends new talks as Idea cards with auto-assigned tracks.",
+      "events": [
+        {
+          "mode": "direct",
+          "type": "run.started",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542",
+          "trigger": "prompt",
+          "projectId": "p_2d83db3e-4101-4783-b6bf-a4aae5355eaa",
+          "requestId": "4b39adaf-7579-42db-bdd9-639201d3d0b8",
+          "startedAt": "2026-12-15T20:46:30.608Z"
+        },
+        {
+          "role": "Team Leader",
+          "type": "agent.switch",
+          "agent": "Mike",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "text": "Replace the v1 scaffold with the real three-file Crewboard app: index.html (structure only, linking styles.css and app.js), styles.css (all styling), and app.js (all logic and rendering). index.html holds a top bar with the title 'Crewboard 2026', the event date 'March 12, 2026' and a small 'Internal' badge; a stat strip of three cards (Talks, Confirmed, Minutes); a filter row of four buttons (All / Idea / Drafted / Rehearsed); an empty grid container; and an 'Add a talk' form with title, speaker and duration inputs plus a submit button. app.js renders all talk cards from a single array of talk objects, seeds 5-6 realistic sample talks on first run when localStorage is empty, and persists every change to localStorage under one key. Clicking anywhere on a card cycles its status Idea -> Drafted -> Rehearsed -> Idea, updates the pill, saves, and recalculates the stat strip; the filter row filters the visible grid but never the stats. The add-talk form appends a new 'Idea' card with an auto-assigned track label, clears the inputs, saves, recalculates stats and re-applies the current filter. Keep the total of all three files under 9,000 characters — aim for roughly 1,200 in index.html, 2,600 in styles.css and 4,000 in app.js, no frameworks, no CDN, no external fonts or images.",
+          "type": "plan",
+          "agent": "Mike",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "role": "Engineer",
+          "type": "agent.switch",
+          "agent": "Alex",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "text": "Replace the scaffold with index.html + styles.css + app.js: static markup for top bar, stats, filters, empty grid and add form; app.js renders cards from one persisted array with status cycling, filtering and global stats.",
+          "type": "plan",
+          "agent": "Alex",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.start",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "<!doctype htm",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "l>\n<html lang=\"en\">",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\n<head>\n<meta charse",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "t=\"utf-8\">\n<meta name=\"v",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "iewport\" content=\"width=devic",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "e-width, initial-scale=1\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">\n<title>C",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "rewboard 2026<",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "/title>\n<link rel=\"styleshe",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "et\" href=\"styles.css\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">\n</head>\n<body>\n<div",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"wrap\">\n<header",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"top",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\">\n<h1>Crewbo",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ard 2026</h1>\n<span",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"date\">",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "March 12, 20",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "26</span>\n<span clas",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "s=\"badge\">Internal",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "</span>\n</header>\n<section clas",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "s=\"stats\" aria-labe",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "l=\"Event stats\">\n<div cla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ss=\"stat\"><span cl",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ass=\"nu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "m\" id=\"s-talks\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">0</span><span cl",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ass=\"lbl\">Talk",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "s</span></div>\n<div cla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ss=\"stat\"><span cla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ss=\"num\" id=\"s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "-conf\">0</span><span",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"lbl\">Confirm",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ed</span></div>\n<div",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"stat\"><span cl",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ass=\"num\" id=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\"s-min\">0</span><sp",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "an class=\"lbl\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">Minutes</span></div>\n<",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "/section>\n<div class=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\"filters\" id=\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "filters\" role=\"group\" ar",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ia-label=\"Filt",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "er talks by status\">\n<but",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ton type=\"button\" ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "class=\"fbtn on\" ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "data-f=\"All\">All</",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "button>\n<button type=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\"button\" class=\"fb",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "tn\" data-f=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\"Idea\">Idea</button>",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\n<button type=\"button\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " class=\"fbtn\" ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "data-f=\"Drafted\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">Drafted</button>\n<butto",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "n type=\"button\" cla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ss=\"fbtn\" data",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "-f=\"Rehearsed\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">Rehearsed</butto",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "n>\n</div>\n<main cla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ss=\"grid\" id=\"gr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "id\" aria-live=\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "polite\"></main>\n<form cl",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ass=\"add\" id=\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "add\">\n<h2>Ad",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "d a talk</h2>\n<d",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "iv class=\"row\">",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\n<label>Title<",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "input id=\"f-title",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\" type=\"text\" placehol",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "der=\"e.g. Tam",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ing the 4am Alert\" r",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "equired></label>\n<label",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">Speaker<input id=\"f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "-speaker\" type=\"text\" pla",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ceholder=\"Speaker name\" r",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "equired></label>\n<label>",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "Duration<input i",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "d=\"f-dur\" type=\"num",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ber\" min=\"1\"",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": " step=\"1\" placeholder=\"20\" ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "required></label>\n<but",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "ton type=\"submit\" class",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "=\"submit\">",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "Add talk</button>",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "\n</div>\n</for",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "m>\n</div>\n<script ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "src=\"app.js\"></script",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": ">\n</body>\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.delta",
+          "chunk": "</html>\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "index.html",
+          "type": "file.end",
+          "bytes": 1615,
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.start",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "*{box-sizin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "g:border-box}\nbody",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "{margin:0;backg",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "round:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "#F7F7F5;color:#111",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "827;font",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":16px/1.5 ui-sans",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-serif,system-ui,-apple-",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "system,\"Segoe UI",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "\",Roboto,Helvetica",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ",Arial,sans-serif;-webki",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "t-font-smoothing:ant",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ialiased}\n.wrap{m",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ax-width:1080p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x;margin:0 auto;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "padding:40",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px 32px 64px}\n.top",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "{display:flex;alig",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "n-items:center;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "gap:12px;flex-wr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ap:wrap;margin-b",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ottom:32px}\n.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "top h1{margin:0;f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ont-size:1",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ".125rem;font-weight:60",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "0;letter-spacin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "g:-.01em}\n.date{",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "color:#6B7280;f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ont-size:.875rem",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "}\n.badge{font-s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ize:11px;letter-spa",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "cing:.08em;text-trans",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "form:uppercase;c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor:#6B7280;backgro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "und:#fff;border:1",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px solid",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": " #E5E7EB;border-radi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "us:999px;padd",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ing:2px 9px}",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "\n.stats{display:grid;grid-",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "template-columns:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "repeat(3,1",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "fr);gap:16px;margin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-b",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ottom:28px}\n.stat{",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "display:flex;flex-directio",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "n:column;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "gap:2px;background:#fff",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ";border:1px s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olid #E5E7EB;borde",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "r-radius:10px;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "padding:18p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x 20px}\n.num{fon",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "t-size:1.75rem;fon",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "t-weight:600;letter",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-spacing:-.0",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "2em;font-variant-numeric",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":tabular-num",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "s}\n.lbl{font-si",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ze:11px;letter-sp",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "acing:.1em;text-trans",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "form:uppercase;c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor:#6B7280}\n.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "filters{display:inline-",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "flex;gap:4px;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "padding:4px;margin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-bottom:28px;backgro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "und:#fff;border:1",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px solid",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": " #E5E7EB;border-radi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "us:999px}\n.fb",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "tn{font:inherit;font-s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ize:.8125rem;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "color:#6B7280;back",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ground:none;b",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "order:0;border-radiu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "s:999px;paddin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "g:7px 16px;cursor:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "pointer;transition:background-c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ol",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "or .13s,color ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ".13s}\n.fbtn:hover{co",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lor:#111827}\n.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "fbtn.on{backgro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "und:#4F6BFF;co",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lor:#fff}\n.grid{disp",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lay:grid;grid-template-",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "columns:repeat(auto-",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "fill,minmax",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "(280px,1fr));",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "gap:16px;margin-b",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ottom:40p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x}\n.card{display:f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lex;flex-direction:col",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "umn;gap:8px;ba",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ckground:#fff;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "border:1px so",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lid #E5E7EB;border",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-radius:10px;pa",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "dding:20px;cursor:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "pointer;box-sh",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "adow:0 1px 2",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px rgba",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "(0,0,0,.04);transition:bord",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "er-c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor .13s,background-c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor .13s}\n.card:hove",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "r{border-col",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "or:#4F6BFF}\n.car",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "d:focus-visible{o",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "utline:2px so",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lid #4F6BFF;out",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "line-offset",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":2px}\n.tr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ack{font-size:11p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x;letter-spaci",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ng:.1em;text-transform:up",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "percase;color",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":#6B7280}\n.card h",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "3{margin:0;font",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-family:Georgia,\"Times New",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": " Roman\",serif;f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ont-size:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "1.25rem;line-he",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ight:1.2;font-weig",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ht:400}\n.speaker",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "{margin:0;font-s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ize:.875rem;c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor:#6B7280;whit",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "e-space:nowrap;overflo",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "w:hidden;text-over",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "flow:ellipsis",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "}\n.meta{display:flex;ali",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "gn-items:center;justify",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-content:space-betw",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "een;gap:8px;mar",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "gin-top:4p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x}\n.dur{font-size:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ".8125rem;colo",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "r:#6B7280",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "}\n.pill{font-si",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ze:11px;font-weight:60",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "0;letter-spacin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "g:.04em;border-radiu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "s:999px;paddin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "g:3px 10px}\n.p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ill.idea{backgro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "und:#F3F4F6",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ";color:#6B",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "7280}\n.pill.drafted{back",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ground:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "#E5E7EB;color:#11",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "1827}\n.pill.re",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "hearsed{backgro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "und:#4F6BFF;co",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lor:#fff}",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "\n.empty{grid-col",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "umn:1/-1;margi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "n:0;font-size:.875r",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "em;color:#",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "6B7280}\n.add{backgrou",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "nd:#fff;border:1px",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": " solid ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "#E5E7EB;border-radi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "us:10px;padding:20",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px}\n.add h2{",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "margin:0",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": " 0 14px;font-si",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ze:11px;font-weight:60",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "0;letter-spaci",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ng:.1em;text-transform:up",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "percase;color",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":#6B7280}\n.row{disp",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lay:fle",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x;gap:12px;align-it",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ems:flex-end;flex-w",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "rap:wrap}\n.row la",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "bel{flex",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":1 1 180px;displ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ay:flex;flex-direction:co",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lumn;gap:6px;f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ont-size:.75rem",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ";color:#6B72",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "80}\n.row input{wid",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "th:100%;font:inherit;f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ont-size:.9375r",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "em;color:#111827;ba",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ckground:#fff;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "border:1px so",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lid #E5E7EB;border",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-radius:8px;p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "adding:9px 11px;tr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ansition:border-c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "olor .13s}\n.row inp",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ut:focus{outli",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ne:none;border-co",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lor:#4F6BFF;box",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "-shado",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "w:0 0 0 3px ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "rgba(79,107,25",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "5,.15)}\n.submit{font",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":inherit;font-size",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":.875rem;font-wei",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ght:600;backg",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "round:#4F6B",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "FF;color:#fff;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "border:0;border-ra",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "dius:8px;pa",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "dding:11px 20p",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "x;cursor:pointer;transition:ba",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ckground-color .1",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "3s}\n.submit:hover{backg",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "round:#3F58D8",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "}\n@media (max-wid",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "th:720px){.wrap{",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "padding:28",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "px 20px 48px}.st",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ats{grid-template-col",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "umns:1fr}.filters{f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "lex-wrap:wr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "ap}.row{flex-direction:colu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "mn;align-items:stretch",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": "}.submit{width",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.delta",
+          "chunk": ":100%}}\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "styles.css",
+          "type": "file.end",
+          "bytes": 3569,
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.start",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "(func",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "tion(){\nvar K",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "EY='crewboard2026';\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "var",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " NEXT={Idea:'Dr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "afted',Draft",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ed:'Rehearsed'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ",Rehearsed:'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Idea'};\nvar TRACKS=['",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Platform Reliability','Design System",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "s','Data & Storage','Ap",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "plied AI','Engineering",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " Culture'];\nvar S",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "EED",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "=[\n{t:'Taming the 4",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "am Alert',s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ":'Marcus Oyel",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "aran',d:20,tr:'Platform Rel",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "iability',st:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'Rehearsed'},\n{t:'D",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "esigning for the Edge",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " Case',s:'Priya ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Raman',d:25,tr",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ":'Design Systems',",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "st:'Rehearsed'},",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n{t:'Why Our Migrations Keep",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " Failing',s:'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Dana Kowalcz",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "yk',d:30,tr:'Data &",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " Storage',st:'Dra",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "fted'},\n{t:'Small Mod",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "els, Big Decisions',s:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'Ibrahim Sat",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "o',d:20,tr:'Applie",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "d AI',st:'Drafted",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'},\n{t:'Onboarding: The F",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "irst Ten Minutes',",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "s:'Elena Vasqu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ez',d:15,tr:'Engineering",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " Cultur",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "e',st:'Idea'},\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "{t:'Zero Downti",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "me, No Dread',s:'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Tom Bergstro",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "m',d:25,tr:'Platform Reliabi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "lity',st:'Idea'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "}\n];\nvar grid=document.getElementBy",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Id('grid');\nvar form=document.getEle",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "mentById('add');\nvar ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "filters=document.getElementById('fil",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ters');\nvar fil",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ter='All';\nvar talks=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "load();\nsave();\nren",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "der();\n\nfunction load(){",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n  try{\n    var raw=loca",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "lStorage.getItem(KEY)",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ";\n    if(raw){va",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "r d=JSON.parse(raw);",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "if(Array.isArray(d))",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "return d;}\n  }c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "atch(e){}\n  return ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "SEED.map(fu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "nction(x){",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "return{t:x",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".t,s:x.s,d:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "x.d,tr:x.tr,s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "t:x.st};});\n}\nfunction sa",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ve(){try{localStorage.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "setItem(KEY,JSON.strin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "gify(talks));}",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "catch(e){}}\nfunction ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "esc(s){\n  return String(s)",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".replace(",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "/[&<>\"']/g,funct",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ion(c){\n    ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "return{'&':'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "&amp;','<':",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'&lt;','>':",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'&gt;','\"':'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "&quot;',\"'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\":'&#39;'}[c]",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ";\n  });\n}\nfunction stat(){\n  ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "document.getElemen",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "tById('s-talks').textC",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ontent=talks.length;\n  ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "document.getElementById('s-con",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "f').textContent=talks.filter(",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "function(t){retur",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "n t.st==='Reh",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "earsed';}).length;\n  document.getEle",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "mentById('s-min').tex",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "tContent=talks.reduce(fu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "nction(a,t){re",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "turn a+(Number",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "(t.d)||0);},0);\n}\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "function render(){\n  va",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "r list=talks.filter(func",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "tion(t){return filter",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "==='All'||t.st==",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "=filter;});\n  grid.innerHTML=lis",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "t.length?list.map(funct",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ion(t){\n    var",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " i=talks.indexOf(t);\n    ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "return '<article class=\"c",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ard\" tabindex=\"0",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\" role=\"button\" da",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ta-i=\"'+i+'\" aria",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "-label=\"'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "+esc(t.t",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ")+', '+t.st+'. Act",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ivate to change st",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "atus.\">'+\n      '<span",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " class=\"track\">'+",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "esc(t.tr)+'</",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "span>'+\n     ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " '<h3>'+es",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "c(t.t)+'</h3>'+",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n      '<p class=\"s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "peaker\">'+es",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "c(t.s)+'</p>'+",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n      '<div class=\"met",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "a\"><span class",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "=\"dur\">'+(Nu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "mber(t.d)||",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "0)+' min</span><span",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " class=\"pill ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'+Strin",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "g(t.st).toLowerCase",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "()+'\">'+esc",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "(t.st)+'</span></div>",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'+\n      '</article>';\n ",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " }).join",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "(''):'<p class=\"empty\">",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "No talks in this view",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": " yet.</p>';\n  stat();\n}\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "function cycle(i){",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n  var t=tal",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ks[i];\n  if(!t)",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "return;\n  t.s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "t=NEXT[t",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".st]||'Idea';\n  s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ave();\n  render();\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "  var c=grid.querySelector('[",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "data-i=\"'+i+",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'\"]');\n  if(c)c.f",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ocus();\n}\ngrid.addEventListener(",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "'click',function(e){",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n  var c=e.target.closes",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "t('.card');\n  if",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "(c)cycle(Number(c.d",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ataset.i));\n});\ngrid.addEventListe",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ner('keydown',functi",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "on(e){\n  if(e.key!",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "=='Enter'&&e",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".key!==' ')return;",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\n  var c=e.target.closes",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "t('.card');\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "  if(!c)return;\n  e.preventDef",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ault();\n  cycle(Numb",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "er(c.dataset.i));\n});",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "\nfilters.addEventListener('click',fu",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "nction(e){\n  var b=",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "e.target.closest('.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "fbtn');\n  if(!",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "b)return;\n  filter=b",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".dataset.f;\n  Array.prototype",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".forEach.call(filters.querySelect",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "orAll('.fbtn'),funct",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ion(x){\n    x.classList.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "toggle('on',",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "x===b);\n  });\n  render",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "();\n});\nform.addEventListener('submit',",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "function(e){\n  e.preventDef",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ault();\n  var ft=document.getEle",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "mentById('f-title'",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ");\n  var fs=document.getElemen",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "tById('f-speaker');\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "  var fd=document.getElementB",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "yId('f-dur');\n  va",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "r title=ft.value.trim()",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ",speaker=fs.value.",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "trim(),d=Math.round(",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "Number(fd.value))",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ";\n  if(!title||!s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "peaker||!isF",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "inite(d)||d<",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "1)return;\n  talks",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ".push({t:title,s",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ":spea",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "ker,d:d,tr:",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "TRACKS[talks.leng",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "th%TRACKS.lengt",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "h],st:'Idea'})",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ";\n  save();\n  form.re",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": "set();\n  render();\n})",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.delta",
+          "chunk": ";\n})();\n",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "path": "app.js",
+          "type": "file.end",
+          "bytes": 3612,
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542"
+        },
+        {
+          "type": "version.created",
+          "label": "AI · Build \"Crewboard\", a single-page conference talk",
+          "runId": "913f15cd-e910-4b29-bb99-09a940ba3542",
+          "number": 2,
+          "source": "ai",
+          "versionId": "p_2d83db3e-4101-4783-b6bf-a4aae5355eaa__v2"
+        }
+      ],
+      "versionNumber": 2
+    }
+  ]
+}

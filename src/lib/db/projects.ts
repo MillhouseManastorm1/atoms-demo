@@ -152,7 +152,15 @@ export async function getProjectDetail(
     .select()
     .from(messages)
     .where(eq(messages.projectId, projectId))
-    .orderBy(asc(messages.createdAt), asc(messages.id));
+    // A run writes the user turn and the assistant turn in ONE transaction, and
+    // PostgreSQL's `now()` is the transaction start time — so both rows carry the
+    // same `created_at` and the id tie-break is a random UUID, which could render
+    // the reply above the request. Ties therefore resolve question-first.
+    .orderBy(
+      asc(messages.createdAt),
+      sql`case when ${messages.role} = 'user' then 0 else 1 end`,
+      asc(messages.id),
+    );
 
   const diff: VersionDiff | null = current
     ? computeVersionDiff(

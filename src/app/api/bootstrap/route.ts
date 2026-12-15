@@ -12,6 +12,7 @@ import { listProjects } from '@/lib/db/projects';
 import { workspaces } from '@/lib/db/schema';
 import { AppError } from '@/lib/errors';
 import { ensureSeedProjects } from '@/lib/seed';
+import { DEFAULT_SEED_KEY } from '@/lib/seed/fixtures';
 import type { BootstrapResponse } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -60,7 +61,7 @@ export const POST = handle(async (req: Request) => {
   const projectList = await listProjects(workspaceId);
   // Default view: the curated showcase seed, not the deliberately broken one.
   const activeProjectId =
-    projectList.find((project) => project.seedKey === 'lumen-roasters')?.id ??
+    projectList.find((project) => project.seedKey === DEFAULT_SEED_KEY)?.id ??
     projectList[0]?.id ??
     null;
 
