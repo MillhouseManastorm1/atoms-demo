@@ -73,6 +73,7 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
           <button
             type="button"
             onClick={() => setMode('code')}
+            data-testid="code-mode-code"
             className={cx(
               'rounded-full px-2.5 py-1 text-xs',
               mode === 'code' ? 'bg-[#EBF0FF] text-[#4F6BFF]' : 'text-neutral-500',
@@ -83,6 +84,7 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
           <button
             type="button"
             onClick={() => setMode('diff')}
+            data-testid="code-mode-diff"
             className={cx(
               'rounded-full px-2.5 py-1 text-xs',
               mode === 'diff' ? 'bg-[#EBF0FF] text-[#4F6BFF]' : 'text-neutral-500',

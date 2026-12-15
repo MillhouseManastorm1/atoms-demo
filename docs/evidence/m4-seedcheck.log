@@ -1,0 +1,32 @@
+# command: node scripts/m4-live.mjs --base http://119.28.7.15 --mode seedcheck --out docs/evidence/m4-seedcheck.log
+# started_at: 2026-12-15T20:55:37.958Z
+# base: http://119.28.7.15
+# mode: seedcheck
+
+PASS  deployment is in live mode — mode=live
+PASS  bootstrap returns 200 — status=200
+      workspace=w_ba26829a-12b4-4e4f-a1a7-5927b545d09f issuedToken=true seeded=true projects=2
+PASS  workspace cookie held in memory — HttpOnly token never written to disk
+PASS  fresh workspace was seeded — seeded=true
+PASS  exactly two seed projects — crash-lab,crewboard
+PASS  crewboard showcase present — id=p_wba26829a12b_crewboard
+PASS  bootstrap opens on the showcase — activeProjectId=p_wba26829a12b_crewboard
+PASS  crash-lab fixture present — id=p_wba26829a12b_crash-lab
+PASS  showcase has the three-version chain — 1:seed,2:ai,3:ai
+PASS  current pointer sits on the last version — v3
+PASS  diff between v2 and v3 is computed — 3 file(s) +21/-6
+PASS  four seeded messages — 4
+PASS  messages replay question-first — user,assistant,user,assistant
+PASS  three real files in the snapshot — app.js,index.html,styles.css
+      v3 label: AI · Add a search box directly above the talk grid th
+      assistant agents: Alex,Alex
+PASS  crash fixture keeps one version — v1
+PASS  crash fixture still throws on a missing element — app.js looks up #cart-toggle
+PASS  bootstrap returns 200 — status=200
+      workspace=w_ba26829a-12b4-4e4f-a1a7-5927b545d09f issuedToken=false seeded=false projects=2
+PASS  workspace cookie held in memory — HttpOnly token never written to disk
+PASS  a repeat bootstrap inserts nothing — seeded=false
+PASS  project count unchanged after re-bootstrap — 2
+
+# finished_at: 2026-12-15T20:55:39.116Z (started 2026-12-15T20:55:37.954Z)
+=== RESULT: ALL PASS (20 checks) ===

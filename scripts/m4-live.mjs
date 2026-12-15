@@ -361,17 +361,39 @@ async function modeSeed() {
   return { passes, failures };
 }
 
-async function modePresets() {
-  const presetsPath = arg('presets', '');
-  if (!presetsPath) throw new Error('--mode presets needs --presets <json with an array of prompts>');
-  const prompts = JSON.parse(readFileSync(presetsPath, 'utf8'));
-  if (!Array.isArray(prompts) || prompts.length !== 3) {
-    throw new Error('--presets file must hold an array of exactly 3 prompt strings');
+/** Reads the three prompts straight out of the source of truth (src/lib/presets.ts). */
+function readPresetsFile(path) {
+  if (!path) throw new Error('--mode presets needs --presets <json array> or defaults to src/lib/presets.ts');
+  if (path.endsWith('.json')) {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'));
+    if (!Array.isArray(parsed) || parsed.length !== 3) {
+      throw new Error(`${path} must hold an array of exactly 3 prompt strings`);
+    }
+    return parsed;
   }
+  const source = readFileSync(path, 'utf8');
+  const block = /PRESET_PROMPTS[^=]*=\s*\[([\s\S]*?)\];/.exec(source);
+  if (!block) throw new Error(`could not find the PRESET_PROMPTS array in ${path}`);
+  const prompts = [...block[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((match) =>
+    match[1].replace(/\\'/g, "'").replace(/\\\\/g, '\\'),
+  );
+  if (prompts.length !== 3) {
+    throw new Error(`expected 3 prompts in ${path}, parsed ${prompts.length}`);
+  }
+  for (const prompt of prompts) {
+    if (!source.includes(prompt)) throw new Error(`parsed prompt is not verbatim in ${path}: ${prompt}`);
+  }
+  return prompts;
+}
+
+async function modePresets() {
+  const prompts = readPresetsFile(arg('presets', 'src/lib/presets.ts'));
   if (!SNAPSHOT) throw new Error('--mode presets needs --snapshot <exported seed snapshot>');
   const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8'));
 
-  header({ mode: 'presets', prompts: promptsPath, snapshot: SNAPSHOT });
+  header({ mode: 'presets', prompts_source: arg('presets', 'src/lib/presets.ts'), snapshot: SNAPSHOT });
+  for (const [index, prompt] of prompts.entries()) log(`# preset ${index + 1}: ${prompt}`);
+  log('');
   const session = new Session();
   const healthBody = (await health(session)).body;
   check(healthBody?.mode === 'live', 'deployment is in live mode', `mode=${healthBody?.mode}`);
@@ -414,9 +436,14 @@ async function modePresets() {
 
   const detail = await projectDetail(session, projectId);
   check(
-    detail.versions.length === 4,
-    'version chain holds starter + 3 preset versions',
+    detail.versions.length === 5,
+    'version chain holds starter + imported snapshot + 3 preset versions',
     `versions=${detail.versions.map((v) => `${v.number}:${v.source}`).join(',')}`,
+  );
+  check(
+    detail.versions.filter((version) => version.source === 'ai').length === 3,
+    'exactly three versions were produced by the run pipeline',
+    detail.versions.filter((version) => version.source === 'ai').map((v) => `v${v.number}`).join(','),
   );
   log(`# project ${projectId} final current version: v${detail.version?.number} (${detail.version?.label})`);
   log(`# files: ${Object.keys(detail.files).join(', ')}`);
@@ -473,7 +500,59 @@ async function modeVisual() {
   return { passes, failures };
 }
 
-const MODES = { smoke: modeSmoke, seed: modeSeed, presets: modePresets, visual: modeVisual };
+async function modeSeedCheck() {
+  header({ mode: 'seedcheck' });
+  const session = new Session();
+  const healthBody = (await health(session)).body;
+  check(healthBody?.mode === 'live', 'deployment is in live mode', `mode=${healthBody?.mode}`);
+
+  const boot = await bootstrap(session);
+  check(boot?.seeded === true, 'fresh workspace was seeded', `seeded=${boot?.seeded}`);
+  const seeded = boot?.projects ?? [];
+  check(seeded.length === 2, 'exactly two seed projects', seeded.map((p) => p.seedKey).join(','));
+
+  const showcase = seeded.find((project) => project.seedKey === 'crewboard');
+  check(Boolean(showcase), 'crewboard showcase present', showcase ? `id=${showcase.id}` : 'missing');
+  check(boot?.activeProjectId === showcase?.id, 'bootstrap opens on the showcase', `activeProjectId=${boot?.activeProjectId}`);
+
+  const crash = seeded.find((project) => project.seedKey === 'crash-lab');
+  check(Boolean(crash), 'crash-lab fixture present', crash ? `id=${crash.id}` : 'missing');
+
+  if (showcase) {
+    const detail = await projectDetail(session, showcase.id);
+    check(detail.versions.length === 3, 'showcase has the three-version chain', detail.versions.map((v) => `${v.number}:${v.source}`).join(','));
+    check(detail.project.currentVersionId === detail.versions[detail.versions.length - 1]?.id, 'current pointer sits on the last version', `v${detail.version?.number}`);
+    check(Boolean(detail.diff && detail.diff.files.length > 0), 'diff between v2 and v3 is computed', detail.diff ? `${detail.diff.files.length} file(s) +${detail.diff.additions}/-${detail.diff.deletions}` : '');
+    check(detail.messages.length === 4, 'four seeded messages', `${detail.messages.length}`);
+    check(
+      detail.messages.map((message) => message.role).join(',') === 'user,assistant,user,assistant',
+      'messages replay question-first',
+      detail.messages.map((message) => message.role).join(','),
+    );
+    const files = Object.keys(detail.files).sort();
+    check(files.join(',') === 'app.js,index.html,styles.css', 'three real files in the snapshot', files.join(','));
+    log(`      v${detail.version?.number} label: ${detail.version?.label}`);
+    log(`      assistant agents: ${detail.messages.filter((m) => m.role === 'assistant').map((m) => m.agent).join(',')}`);
+  }
+
+  if (crash) {
+    const detail = await projectDetail(session, crash.id);
+    check(detail.versions.length === 1, 'crash fixture keeps one version', `v${detail.versions[0]?.number}`);
+    check(
+      (detail.files['app.js'] ?? '').includes('#cart-toggle'),
+      'crash fixture still throws on a missing element',
+      'app.js looks up #cart-toggle',
+    );
+  }
+
+  // Re-bootstrap with the same cookie: idempotency must hold.
+  const again = await bootstrap(session);
+  check(again?.seeded === false, 'a repeat bootstrap inserts nothing', `seeded=${again?.seeded}`);
+  check((again?.projects ?? []).length === 2, 'project count unchanged after re-bootstrap', `${(again?.projects ?? []).length}`);
+  return { passes, failures };
+}
+
+const MODES = { smoke: modeSmoke, seed: modeSeed, seedcheck: modeSeedCheck, presets: modePresets, visual: modeVisual };
 
 (async () => {
   const runner = MODES[MODE];
