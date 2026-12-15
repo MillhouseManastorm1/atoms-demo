@@ -66,6 +66,16 @@ identical outcome, both `ALL PASS`:
 * second build → `Version 3`, earlier content preserved;
 * Stop after 2.5 s → `run.aborted`, no version written, files untouched.
 
+How the "refresh the page and the history / step cards / code are intact" gate is
+evidenced: by re-reading `GET /api/projects/:id` after the run and asserting the
+persisted records (version list, step-card events, files, diff) — the same payload
+the chat pane renders, and `src/components/chat/ChatPane.tsx` plus
+`src/lib/client/events.ts` are M1 code that M2 did not modify
+(`git log -1 -- <file>` → `e72027a`). A browser-level repetition was attempted and
+is **not** claimed: the local automation browser refused to navigate to the
+plain-HTTP IP (`net::ERR_BLOCKED_BY_CLIENT`, and `https://119.28.7.15` →
+`ERR_CONNECTION_CLOSED`), so no screenshot is offered here rather than a fabricated one.
+
 ## 4. `MOCK_LLM=0` — `opencode-go-2` / `deepseek-v4.1-flash`
 
 `m2-direct-public.log` (full sweep, **ALL PASS**) and `m2-team-repeat-1..3.log`
