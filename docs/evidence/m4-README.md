@@ -106,6 +106,15 @@ The survey printed before the delete showed `crewboard 13 / crash-lab 17 /
 lumen-roasters 4 / (none) 7`: the four `lumen-roasters` rows are the M1 seed that
 M4 replaces, removed by exact workspace id, not by pattern.
 
+Two further passes are recorded, because the card kept exercising the app after
+that first wipe — `m4-db-cleanup-after-presetrun.log` (the presetrun/retry gates:
+`1|2|5|9` → `0|0|0|0`) and the second section of `m4-bootstrap-after-cleanup.log`
+(the bootstrap check itself). The delivered state is `0|0|0|0` with `0|0|0`
+orphans, and the app re-seeds itself on the next request, which
+`m4-bootstrap-after-cleanup.log` proves **on the public entry**: a cookieless
+`POST /api/bootstrap` returns `seeded:true`, the crash-lab fixture at v1, the
+crewboard showcase at **v3**, and `activeProjectId` pointing at the showcase.
+
 ## 3. Deliverable 2 — the three preset prompts, measured one by one
 
 The prompts live in `src/lib/presets.ts` (one list, used by the Home cards and the
@@ -132,8 +141,22 @@ four-version chain and the chain is five, because the imported snapshot is a
 version too), not by the app. The assertion was fixed and the sweep re-run.
 
 `m4-browser-presets.log` proves the chips carry exactly those strings and sit
-above the composer (5 checks). `m4-browser-presetrun.log` drives preset 1 through
-the **UI** — chip click → composer → send → `v3 → v4` committed (2 checks pass).
+above the composer (5 checks).
+
+Preset 1 was then driven through the **UI** (chip click → composer → send). That
+run needed four attempts, and all four logs are in the tree because the failed
+ones are the interesting part:
+
+| log | what happened |
+| :--- | :--- |
+| `m4-browser-presetrun-attempt1.log` | chip fill PASS, **`v3 → v4` committed** — then my own assertion FAILED: it matched only *visible text* for a theme control, and the model renders the toggle as an icon (a crescent moon). The screenshot `m4-12-preset1-dark-mode.png` from that run shows the v4 preview with the moon button in the header, so the app was right and the gate was wrong. |
+| `m4-browser-presetrun-attempt2.log` | re-run for a clean log; aborted mute at 240 s. |
+| `m4-browser-presetrun.log` | re-run with the gate fixed **and** a stall diagnostic. The preset was sent, and the run failed for real: `LLM request timed out after 120000ms` — the provider did not answer inside the app's `LLM_TIMEOUT_MS` budget. The log prints the failure card's own message, so a timeout can no longer be mistaken for a dead UI. |
+| `m4-browser-presetrun-retry.log` | **`=== RESULT: ALL PASS (3 checks) ===`** — the failure card was still on screen, **Retry** was clicked in the same tab, and `v3 → v4` committed with the card gone (`m4-13-presetrun-retry-success.png`). |
+
+That sequence covers two acceptance items at once: preset 1 end-to-end through the
+UI, and a **real** LLM-timeout error state followed by a successful retry (the
+earlier broken-model failure in §4 exercises the same card from a different cause).
 
 ## 4. Deliverable 3 — empty state and error state
 
@@ -158,8 +181,16 @@ a failed run committed no version — v3 -> v3
 `grep -c` = 1 in `.env`, container recreated) and **Retry** is clicked in the same
 tab (**`ALL PASS (3 checks)`**): `v3 -> v4`, failure card gone, six stored messages.
 
+A **second, independent timeout path** was captured later in the same session and
+kept (`m4-browser-presetrun.log` + `m4-browser-presetrun-retry.log`, §3): provider
+silence past `LLM_TIMEOUT_MS=120000` produced
+`LLM request timed out after 120000ms.` — the same honest card, with the hint to
+retry a smaller change and the same Retry affordance — and Retry committed the
+version. So both failure families (provider 400 and provider timeout) render
+honestly, explain themselves, and commit nothing.
+
 Screenshots: `m4-03-empty-project.png`, `m4-05-run-failure.png`,
-`m4-06-retry-success.png`.
+`m4-06-retry-success.png`, `m4-13-presetrun-retry-success.png`.
 
 ## 5. Deliverable 4 — Visual Edit, chip form (v4.1 §2 P1.5 / §3)
 
@@ -233,10 +264,18 @@ the UI never blocked or errored, and no Issue Report appeared at any step.
    is the before picture, the current log shows `<h3>…` clean.
 5. **Gate-script defects, not app defects** (kept in the tree as attempts):
    `m4-presets-attempt1.log` (wrong expected version count),
-   `m4-browser-presetrun-attempt1.log` (the preview-control assertion read the
-   frame before it had reloaded; the v4 snapshot does carry the toggle —
-   `versions.files_json` for `p_w432657f23cd_crewboard` v4 has
-   `<button … id="theme">` in `index.html` and `crewboard.theme.v1` in `app.js`).
+   `m4-browser-presetrun-attempt1.log` (the theme-control assertion matched
+   *visible text* only, and the model renders the toggle as a crescent-moon icon,
+   so a page that has a toggle reported 0 controls; the assertion now matches
+   `aria-label` / `title` / `id` / class / the icon itself. Confirmed from the
+   screenshot and from that project's v4 `versions.files_json` read before the
+   residue cleanup: `<button … id="theme">` in `index.html`, `crewboard.theme.v1`
+   in `app.js`).
+6. **A silent 240 s abort on the presetrun gate was a model timeout, not a hang.**
+   `m4-browser-presetrun.log` now prints the failure card's own text on abort;
+   the first thing it said was `LLM request timed out after 120000ms`. That is the
+   app behaving exactly as specified (`LLM_TIMEOUT_MS=120000`) — recorded as a
+   real error-state capture, see §3.
 
 ## 8. What was NOT done
 

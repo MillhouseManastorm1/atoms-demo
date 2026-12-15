@@ -1,0 +1,19 @@
+# post-cleanup bootstrap check — 2026-12-16T04:41:27+07:00
+# command: curl -s -X POST http://119.28.7.15/api/bootstrap (public entry, no cookie -> new workspace)
+{"workspaceId":"w_db83deae-99ba-4fa7-b449-a31f860c82ae","issuedToken":true,"seeded":true,"projects":[{"id":"p_wdb83deae99b_crash-lab","title":"Crash Lab — runtime error fixture","mode":"engineer","seedKey":"crash-lab","currentVersionId":"p_wdb83deae99b_crash-lab__v1","currentVersionNumber":1,"createdAt":"2026-12-15T21:41:27.765Z","updatedAt":"2026-12-15T21:41:27.765Z"},{"id":"p_wdb83deae99b_crewboard","title":"Crewboard 2026 — internal talk tracker","mode":"team","seedKey":"crewboard","currentVersionId":"p_wdb83deae99b_crewboard__v3","currentVersionNumber":3,"createdAt":"2026-12-15T21:41:27.757Z","updatedAt":"2026-12-15T21:41:27.757Z"}],"activeProjectId":"p_wdb83deae99b_crewboard"}
+
+# --- second pass: the bootstrap check above created one workspace, removing it again (exact id) ---
+# cleaned_at: 2026-12-16T05:41:33+08:00
+# host: VM-0-6-ubuntu
+BEFORE 1|2|4|7
+--- survey (projects per seed key) ---
+crash-lab|1
+crewboard|1
+--- survey (workspaces to delete) ---
+w_db83deae-99ba-4fa7-b449-a31f860c82ae
+--- delete ---
+deleted w_db83deae-99ba-4fa7-b449-a31f860c82ae
+deleted DELETE 1
+AFTER 0|0|0|0
+--- orphans ---
+0|0|0

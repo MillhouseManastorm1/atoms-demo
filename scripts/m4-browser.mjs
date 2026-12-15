@@ -758,16 +758,28 @@ async function phasePresetRun() {
   const draft = await session.evaluate(`document.querySelector('[data-testid="composer-input"]').value`);
   check('the chip filled the composer with the measured prompt', draft === expected[0], draft);
   await sendComposer(session);
-  const after = await session.waitFor(
-    `(() => {
-      const text = document.querySelector('[data-testid="current-version"]')?.textContent ?? '';
-      const match = text.match(/v(\\d+)/);
-      const version = match ? Number(match[1]) : null;
-      const failure = document.querySelector('[data-testid="run-failure"]');
-      return version !== null && version > ${before} && !failure ? version : null;
-    })()`,
-    { timeout: 240000, label: 'preset run committed' },
-  );
+  let after;
+  try {
+    after = await session.waitFor(
+      `(() => {
+        const text = document.querySelector('[data-testid="current-version"]')?.textContent ?? '';
+        const match = text.match(/v(\\d+)/);
+        const version = match ? Number(match[1]) : null;
+        const failure = document.querySelector('[data-testid="run-failure"]');
+        return version !== null && version > ${before} && !failure ? version : null;
+      })()`,
+      { timeout: 240000, label: 'preset run committed' },
+    );
+  } catch (err) {
+    // Explain the stall instead of aborting mute: the failure card and the turn
+    // count say whether the model errored or the UI stopped updating.
+    const failure = await session.evaluate(failureState).catch(() => null);
+    const messages = await session
+      .evaluate(`document.querySelectorAll('[data-testid="chat-message"]').length`)
+      .catch(() => null);
+    log(`      timeout state: messages=${messages} failure=${failure ? JSON.stringify(failure).slice(0, 240) : 'none'}`);
+    throw err;
+  }
   check('preset 1 committed a new version', after > before, `v${before} -> v${after}`);
 
   await session.evaluate(`document.querySelector('[data-testid="tab-preview"]').click()`);
@@ -778,13 +790,25 @@ async function phasePresetRun() {
     const frame = await PreviewFrame.connect();
     try {
       dom = await frame.bind().then(() =>
-        frame.evaluate(`(() => ({
-          controls: [...document.querySelectorAll('button,a,[role=switch],input[type=checkbox]')]
-            .map((el) => (el.textContent || el.getAttribute('aria-label') || '').trim())
-            .filter((text) => /dark|theme|light|night/i.test(text)),
-          background: getComputedStyle(document.body).backgroundColor,
-          body: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160),
-        }))()`),
+        frame.evaluate(`(() => {
+          // The model renders the toggle as an icon button (a crescent moon), so
+          // matching only visible text reports 0 controls on a page that has one.
+          const attrs = (el) => [
+            el.textContent || '',
+            el.getAttribute('aria-label') || '',
+            el.getAttribute('title') || '',
+            el.id || '',
+            typeof el.className === 'string' ? el.className : '',
+          ].join(' ');
+          const controls = [...document.querySelectorAll('button,a,[role=switch],input[type=checkbox]')]
+            .filter((el) => /dark|theme|light|night|moon|🌙|☾|☀/i.test(attrs(el)))
+            .map((el) => (el.textContent || el.getAttribute('aria-label') || el.id || '(icon)').trim());
+          return {
+            controls,
+            background: getComputedStyle(document.body).backgroundColor,
+            body: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 160),
+          };
+        })()`),
       );
     } catch (err) {
       dom = null;

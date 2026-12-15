@@ -1,0 +1,9 @@
+# M4 browser gate — phase=presetrun — 2026-12-15T21:18:27.007Z — app=http://127.0.0.1:3111/ cdp=http://127.0.0.1:9333
+
+=== Run preset 1 through the UI and show the result ===
+      window is now 1275x646 CSS px
+      current version: v3
+PASS  the chip filled the composer with the measured prompt — Add a dark mode toggle that remembers the choice
+ABORT  timeout after 240000ms waiting for preset run committed (last=null)
+
+=== RESULT: 1 FAILED (1 checks) ===

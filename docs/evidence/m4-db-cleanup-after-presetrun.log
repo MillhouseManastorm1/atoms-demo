@@ -1,0 +1,14 @@
+# cleaned_at: 2026-12-16T05:41:18+08:00
+# host: VM-0-6-ubuntu
+BEFORE 1|2|5|9
+--- survey (projects per seed key) ---
+crash-lab|1
+crewboard|1
+--- survey (workspaces to delete) ---
+w_1866b46c-8d0d-4301-ada1-34ca39f9f0e3
+--- delete ---
+deleted w_1866b46c-8d0d-4301-ada1-34ca39f9f0e3
+deleted DELETE 1
+AFTER 0|0|0|0
+--- orphans ---
+0|0|0
