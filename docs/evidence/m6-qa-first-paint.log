@@ -1,0 +1,28 @@
+# command: node scripts/m6-qa.mjs --phase first-paint --out docs/evidence/m6-qa-first-paint.log
+# at: 2026-12-16T01:51:20.955Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# viewport: 1280x720
+# browser: Edg/159.0.4402.55
+# protocol: 1.3
+# driver: scripts/m6-qa.mjs (CDP, incognito context, 1280x720)
+
+=== QA §3.4-1 — first paint: scrolled to the newest message, chips on one row ===
+      context: B45A135569F13306627D7EE4A8681747 target 064322BDD4A49DC6EE32CEE752CE321C
+      chat: top=1111 height=1550 viewport=439
+      version cards in view: ["Version 2","Version 3"]
+      pending bubbles: 0   messages: 4
+      chips: ["Add dark mode toggle","Add keyboard shortcuts","Add JSON export panel"]
+      chips row height=40 rows=1 scrollable=true hint=null
+PASS  the chat pane is scrolled to the bottom on first paint — scrollTop=1111 indoor=1111
+PASS  the newest version card is inside the visible transcript — ["Version 2","Version 3"]
+PASS  the seed project really has three versions — ["Version 3"]
+PASS  the transcript keeps its height (chips do not squeeze it) — clientHeight=439px at 720p
+PASS  no "not committed yet" bubble is left over from a past run — bubbles=0
+PASS  the suggestions render as one row of compact pills — rows=1
+PASS  the Crewboard chips are the short ones, not the old long sentences — ["Add dark mode toggle","Add keyboard shortcuts","Add JSON export panel"]
+
+=== verdict ===
+  7 passed, 0 failed
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T01:51:23.612Z

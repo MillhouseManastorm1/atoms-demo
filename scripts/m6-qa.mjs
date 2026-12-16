@@ -409,10 +409,11 @@ async function phaseHomeTeam(browser) {
   log(`      context: ${s.browserContextId} target ${s.targetId}`);
   await bootWorkspace(s);
 
-  // Home is reachable from the header wordmark.
+  // Home is reachable from the header wordmark (its textContent is "AAtoms":
+  // the logo glyph is a bare "A" span inside the same button).
   await s.evaluate(`(() => {
     const atom = [...document.querySelectorAll('header button')]
-      .find((b) => (b.textContent || '').trim().startsWith('Atoms'));
+      .find((b) => (b.textContent || '').includes('Atoms'));
     if (!atom) throw new Error('Atoms wordmark missing');
     atom.click();
     return true;
@@ -474,7 +475,36 @@ async function phaseHomeTeam(browser) {
   check('the first run committed a version', facts.versionCards.length >= 1, JSON.stringify(facts.versionCards));
   check('no optimistic bubble survived the commit', facts.pendingBubbles === 0, `bubbles=${facts.pendingBubbles}`);
   check('the new project carries only its own conversation', !facts.text.includes('Resolve ·') && !facts.text.includes('Visual edit ·'), JSON.stringify(facts.text.slice(-160)));
-  check('the team run really switched agents (Mike planned first)', facts.text.includes('Mike') || facts.text.includes('Team Leader'), JSON.stringify(facts.text.slice(-200)));
+
+  // Team mode must be visible in what the run actually recorded: Mike plans
+  // (`plan` event, `agent.switch` Mike) before Alex writes (`file.start`).
+  const recorded = await s.evaluate(`(async () => {
+    const id = new URL(window.location.href).searchParams.get('p');
+    const res = await fetch('/api/projects/' + id);
+    const detail = await res.json();
+    const messages = detail.messages ?? [];
+    const assistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    const events = assistant ? assistant.events : [];
+    return {
+      agentOfMessage: assistant ? assistant.agent : null,
+      switches: events
+        .filter((e) => e.type === 'agent.switch')
+        .map((e) => (e.agent || '?') + ' · ' + (e.role || '?')),
+      planEvents: events.filter((e) => e.type === 'plan').length,
+      firstFileStartIndex: events.findIndex((e) => e.type === 'file.start'),
+      mikeIndex: events.findIndex((e) => e.type === 'agent.switch' && e.agent === 'Mike'),
+      alexIndex: events.findIndex((e) => e.type === 'agent.switch' && e.agent === 'Alex'),
+    };
+  })()`);
+  log(`      recorded: ${JSON.stringify(recorded)}`);
+  check(
+    'the team run recorded Mike before Alex, before the first file write',
+    recorded.mikeIndex >= 0 &&
+      recorded.alexIndex > recorded.mikeIndex &&
+      recorded.firstFileStartIndex > recorded.mikeIndex,
+    JSON.stringify(recorded.switches),
+  );
+  check('Mike produced a plan artefact that was stored with the message', recorded.planEvents >= 1, `plan events=${recorded.planEvents}`);
 
   await s.screenshot(`${SHOT_DIR}/m6-03-home-team-run.png`);
 

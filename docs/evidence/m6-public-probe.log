@@ -1,0 +1,24 @@
+# command: node scripts/m6-public-probe.mjs --out docs/evidence/m6-public-probe.log
+# at: 2026-12-16T01:58:24.568Z
+# base: http://119.28.7.15
+
+health: {"status":"ok","version":"0.1.0","mode":"live","agentRuntime":"direct"}
+PASS  the public health endpoint answers ok — ok
+PASS  the public build reports version 0.1.0 — 0.1.0
+PASS  the public build is running the real model (not the mock runtime) — live/direct
+PASS  bootstrap issued a workspace — 2 seed projects
+PASS  a project can be created publicly — status=201 id=p_ecdb2582-b544-4ebd-bcc1-8ae280735f33
+PASS  the run stream opened — status=200
+stream: 5.8s, event counts: {"run.started":1,"agent.switch":2,"plan":1,"file.start":1,"file.delta":48,"file.end":1,"version.created":1,"run.completed":1}
+stream: file.delta carried 788 characters, first delta after 3231 ms
+PASS  the run streamed file.start events — 1
+PASS  the run streamed real file.delta content — 48 deltas / 788 chars
+PASS  the run closed files with file.end — 1
+PASS  the run committed a version — v2
+version.created suggestions: ["Style the footer as a fixed bar at the bottom","Add a copyright year next to the greeting","Give the page a full-height layout so the footer sits at the bottom"]
+PASS  version.created carries the three follow-up suggestions — 3
+PASS  the same suggestions were persisted with the message (survives a reload) — ["Style the footer as a fixed bar at the bottom","Add a copyright year next to the greeting","Give the page a full-height layout so the footer sits at the bottom"]
+PASS  the persisted transcript has the user + assistant turn — 2 messages
+
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T01:58:33.093Z

@@ -1,0 +1,40 @@
+# command: node scripts/m6-qa.mjs --phase home-team --out docs/evidence/m6-qa-home-team.log
+# at: 2026-12-16T01:55:54.305Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# viewport: 1280x720
+# browser: Edg/159.0.4402.55
+# protocol: 1.3
+# driver: scripts/m6-qa.mjs (CDP, incognito context, 1280x720)
+
+=== QA §3.4-3 — Home: Team mode → new named project → generation → F5 keeps it ===
+      context: CAE86A298A1C590874C91B93F9CE6F5B target 206DB46FC876020F076B13EA7F558B36
+PASS  the Delete button is hidden on Home
+      home examples: ["Minimal Pomodoro timer","Interactive tip calculator","Daily habit tracker"]
+PASS  Home offers three from-scratch example prompts — ["Minimal Pomodoro timer","Interactive tip calculator","Daily habit tracker"]
+      created: {"urlProject":"p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a","selected":"p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a","title":"Interactive tip calculator with…","storedMode":"team","seedKey":null,"badge":true}
+PASS  the URL carries the new project id
+PASS  the workspace opened the project it just created — p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a vs p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a
+PASS  the project got a readable title from the prompt — "Interactive tip calculator with…"
+PASS  the project was created with the mode the user picked — team
+PASS  the header badge agrees with the stored mode
+PASS  the new project is a plain project, not a seed — null
+      after run: {"bubbles":0,"messages":2,"versions":["Version 2"]}
+PASS  the first run committed a version — ["Version 2"]
+PASS  no optimistic bubble survived the commit — bubbles=0
+PASS  the new project carries only its own conversation — "er 760px with full keyboard support, visible focus rings and aria-live results.\n\n[Preview]\nVersion 2\nAI · Interactive tip calculator with a bill split bet\nRemix"
+      recorded: {"agentOfMessage":"Alex","switches":["Mike · Team Leader","Alex · Engineer"],"planEvents":2,"firstFileStartIndex":5,"mikeIndex":1,"alexIndex":3}
+PASS  the team run recorded Mike before Alex, before the first file write — ["Mike · Team Leader","Alex · Engineer"]
+PASS  Mike produced a plan artefact that was stored with the message — plan events=2
+      after F5: {"urlProject":"p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a","selected":"p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a","messages":2,"scrolledToBottom":true}
+PASS  F5 stays on the same project — p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a / p_6a0ee94b-ea45-4027-ba8d-e1c8349ef14a
+PASS  F5 keeps the conversation — 2 vs 2
+PASS  F5 lands scrolled to the newest message
+      workbench switch: {"storedMode":"engineer","badge":true}
+PASS  switching mode in the workbench persists on the project — engineer
+PASS  the badge follows the switch immediately
+
+=== verdict ===
+  18 passed, 0 failed
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T01:57:57.793Z

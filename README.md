@@ -134,15 +134,34 @@ Five decisions carry most of the weight:
 
 ```bash
 npm run typecheck                 # tsc --noEmit
-npm test                          # 81 unit cases: parser, VFS merge, srcDoc/CSP, guard, seed, diff, retry
+npm test                          # 111 unit cases: parser, VFS merge, srcDoc/CSP, guard, seed, diff,
+                                  #   retry, and the M6 view-model / streaming / chip rules
 node scripts/m5-audit.mjs         # full-history secret audit → docs/evidence/m5-secret-audit.log
 node scripts/m5-guards.mjs --database-url <throwaway db>   # six admission gates over real HTTP
 node scripts/m5-qa.mjs --phase isolate|flow|mobile          # incognito isolation, 45 s path, mobile profile
+node scripts/m6-qa.mjs --phase first-paint|crash-lab|home-team   # M6 retest points, real browser
+node scripts/m6-public-probe.mjs  # the public URL: health, streamed deltas, persisted suggestions
 ```
 
 `docs/evidence/` keeps the raw output of those runs plus the per-milestone
 receipts — `m4-acceptance-receipt.log` ties each acceptance item to the log that
-proves it, and `m5-gates.md` is the one-page index of the guard gates.
+proves it, `m5-gates.md` is the one-page index of the guard gates, and
+`m6-README.md` is the pre-launch QA fix list with the log behind each claim.
+
+### Pre-launch QA fixes (M6)
+
+Seven front-end defects found by a black-box pass on the deployed build, fixed and
+retested there: the optimistic bubble that leaked across projects, the Code panel
+that never showed the streamed code, the missing Engineer / Team switch (and Home
+reusing the open project instead of creating one), the four-line suggestion chips
+that squeezed the transcript, the transcript not scrolling to the newest message,
+the `Issue Report` / `Select element` collision, and the detail set (Mike · Team
+Leader, Delete hidden on Home, `?p=<id>` on reload, version `0.1.0`, named form
+fields). Details and measurements: [`docs/evidence/m6-README.md`](docs/evidence/m6-README.md).
+
+While a run is open the Code panel now renders the real `file.delta` stream
+(buffered into 80 ms windows) and follows the file being written; both the chat
+bubble and the run card disappear the moment the committed transcript is re-read.
 
 ## Boundaries
 
