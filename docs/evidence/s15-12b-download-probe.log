@@ -1,0 +1,44 @@
+# S15-12b — download plumbing probe (no app code involved)
+# at: 2026-12-16T12:21:21.285Z
+# chrome: C:/Program Files/Google/Chrome/Application/chrome.exe
+# blob size: 5732 bytes (the real export size measured in S15-12)
+# TMPDIR: C:\Users\PC\AppData\Local\Temp
+
+### A — incognito + scratch TMPDIR download path
+  incognito=true  downloadDir=C:\Users\PC\AppData\Local\Temp\s1512b-probe-dl
+  setDownloadBehavior error: none
+  final state: inProgress
+  events: [{"ev":"begin","filename":"s1512b-probe-5732.zip","guid":"9c4ffe87-53bf-416a-bcd5-4e6451e3bce0"},{"ev":"progress","state":"inProgress","received":0,"total":5732,"guid":"9c4ffe87-53bf-416a-bcd5-4e6451e3bce0"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"9c4ffe87-53bf-416a-bcd5-4e6451e3bce0"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"9c4ffe87-53bf-416a-bcd5-4e6451e3bce0"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"9c4ffe87-53bf-416a-bcd5-4e6451e3bce0"}]
+  dir after 15s: []
+  RESULT: NOT FINALISED — nothing written
+
+### B — incognito + normal user download path
+  incognito=true  downloadDir=C:/Users/PC/Downloads/s15-12b-probe
+  setDownloadBehavior error: none
+  final state: inProgress
+  events: [{"ev":"begin","filename":"s1512b-probe-5732.zip","guid":"bb35ce2b-eeb2-4d01-a62f-9f9186b1b9b4"},{"ev":"progress","state":"inProgress","received":0,"total":5732,"guid":"bb35ce2b-eeb2-4d01-a62f-9f9186b1b9b4"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"bb35ce2b-eeb2-4d01-a62f-9f9186b1b9b4"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"bb35ce2b-eeb2-4d01-a62f-9f9186b1b9b4"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"bb35ce2b-eeb2-4d01-a62f-9f9186b1b9b4"}]
+  dir after 15s: []
+  RESULT: NOT FINALISED — nothing written
+
+### C — fresh normal profile + scratch TMPDIR download path
+  incognito=false  downloadDir=C:\Users\PC\AppData\Local\Temp\s1512b-probe-dl
+  setDownloadBehavior error: none
+  final state: completed
+  events: [{"ev":"begin","filename":"s1512b-probe-5732.zip","guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"inProgress","received":0,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"},{"ev":"progress","state":"completed","received":5732,"total":5732,"guid":"25ff6ca2-c0fa-495f-ba27-346271763321"}]
+  dir after 15s: [{"name":"s1512b-probe-5732.zip","bytes":5732}]
+  RESULT: FINALISED — file on disk
+
+### D — fresh normal profile + normal user download path
+  incognito=false  downloadDir=C:/Users/PC/Downloads/s15-12b-probe
+  setDownloadBehavior error: none
+  final state: canceled
+  events: [{"ev":"begin","filename":"s1512b-probe-5732.zip","guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"inProgress","received":0,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"inProgress","received":5732,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"},{"ev":"progress","state":"canceled","received":0,"total":5732,"guid":"6917e684-5172-4912-a7c8-5009137084fe"}]
+  dir after 15s: []
+  RESULT: NOT FINALISED — nothing written
+
+=== SUMMARY ===
+  NOT-FINALISED  A — incognito + scratch TMPDIR download path  (finalState=inProgress)
+  NOT-FINALISED  B — incognito + normal user download path  (finalState=inProgress)
+  FINALISED  C — fresh normal profile + scratch TMPDIR download path  (finalState=completed)
+  NOT-FINALISED  D — fresh normal profile + normal user download path  (finalState=canceled)
+  => finalisation depends on: normal-profile+tmpdir

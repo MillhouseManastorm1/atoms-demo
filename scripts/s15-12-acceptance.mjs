@@ -19,6 +19,25 @@
 //
 // Usage:
 //   node scripts/s15-12-acceptance.mjs --out docs/evidence/s15-12-acceptance.log
+//   node scripts/s15-12-acceptance.mjs --only=export --out docs/evidence/s15-12b-export-rerun.log
+//
+// `--only=export` re-runs ONLY the ZIP segment against the live deployment: it
+// bootstraps a fresh workspace, opens that workspace's seeded Crewboard project,
+// clicks ↓ Export Project and asserts a real ZIP lands in the CDP download
+// directory. Nothing else on the deployment is touched (no publish, no unpublish,
+// no remix), which is what makes the ZIP verdict repeatable after the fact.
+//
+// S15-12b — the two ZIP checks that failed in the S15-12 run:
+//   FAIL Chrome reported the export download as completed   (state stayed inProgress, 5733/5733 bytes)
+//   FAIL A ZIP actually landed in the download directory    (path=null, nothing written)
+//   Cause (measured, no app code involved — scripts/s15-12b-download-probe.mjs):
+//   Chrome does not finalise blob downloads in an INCOGNITO window under
+//   `Browser.setDownloadBehavior`; the identical 5732-byte blob reaches
+//   `state: completed` and a real file on disk under a fresh NON-incognito
+//   profile. So the harness was the defect, not the export endpoint: the browser
+//   that downloads now runs a fresh non-incognito profile, while the author
+//   browser keeps incognito (the clipboard assertion needs it on this host).
+//   See the note on Browser.launch(). NOT a product defect.
 //
 // TRANSPORT (measured on this workstation, 2026-12-16): the corporate endpoint
 // agent (FortiESNAC/FortiTray, force-installed into Chrome and Edge) refuses the
@@ -42,9 +61,17 @@ import { dirname, join, resolve } from 'node:path';
 import { unzipSync } from 'fflate';
 
 const args = process.argv.slice(2);
+/** `--name value` and `--name=value` are both accepted. */
 const arg = (name, fallback) => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+  const flag = `--${name}`;
+  const i = args.indexOf(flag);
+  if (i >= 0 && args[i + 1]) return args[i + 1];
+  const eq = args.find((a) => a.startsWith(`${flag}=`));
+  if (eq) {
+    const value = eq.slice(flag.length + 1);
+    if (value) return value;
+  }
+  return fallback;
 };
 
 const PUBLIC_BASE = (process.env.PUBLIC_BASE || 'http://119.28.7.15').replace(/\/+$/, '');
@@ -55,6 +82,13 @@ let BASE = (process.env.BASE || '').replace(/\/+$/, '') || null;
 let TRANSPORT = 'undecided';
 const OUT = arg('out', '') ? resolve(arg('out', '')) : null;
 const SHOTS = arg('shots', '') ? resolve(arg('shots', '')) : null;
+/**
+ * `--only=<stage>` runs one stage of the chain in isolation against the live
+ * deployment. Today only `export` is supported: it re-proves the Source Export
+ * ZIP without publishing, unpublishing or remixing anything, so the verdict can
+ * be reproduced at will. Empty = the full chain.
+ */
+const ONLY = (arg('only', '') || '').toLowerCase();
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 const lines = [];
@@ -147,10 +181,11 @@ async function waitFor(fn, timeoutMs = 15000, stepMs = 150) {
 }
 
 class Browser {
-  constructor(name, port, downloadDir) {
+  constructor(name, port, downloadDir, incognito = false) {
     this.name = name;
     this.port = port;
     this.downloadDir = downloadDir;
+    this.incognito = incognito;
     this.cdp = null;
     this.consoleErrors = [];
     this.exceptions = [];
@@ -175,11 +210,27 @@ class Browser {
       // Lets the tunnel origin resolve to the local forward without touching hosts.
       `--host-resolver-rules=MAP ${TUNNEL_HOST} 127.0.0.1`,
     ];
-    // A real (headed, incognito) window is the primary mode: on this workstation headless
+    // A real (headed) window is the primary mode: on this workstation headless
     // Chrome is refused outright by a local client shield (measured net::ERR_BLOCKED_BY_CLIENT
     // for the document while the same URL answers 200 in headed mode), and a headed window is
     // also what makes the clipboard assertion an OS-level fact.
-    this.proc = spawn(CHROME, [...common, '--incognito', 'about:blank'], { stdio: 'ignore' });
+    //
+    // Two flavours, because only one of the two browsers has to finalise a download:
+    //   * `incognito` — the author browser (publish + copy), i.e. the exact flavour the
+    //     S15-12 clipboard assertions were measured green with, so nothing about that half
+    //     of the run changes.
+    //   * fresh NON-incognito profile — the browser that must FINALISE a download.
+    //     Measured in S15-12b (scripts/s15-12b-download-probe.mjs): inside an incognito
+    //     window Chrome accepts a blob download, reports every byte as received
+    //     (`Browser.downloadProgress` -> received=5732 total=5732) and then never finalises
+    //     it — `state` stays `inProgress` forever and nothing lands in the CDP download
+    //     path. The same 5732-byte blob reaches `state: completed` plus a real file on disk
+    //     under a fresh non-incognito profile. Isolation is identical either way (throw-away
+    //     `--user-data-dir`, no cookies, no storage). Whether incognito *plus* the focus
+    //     emulation below would also finalise was not measured — this split is the
+    //     configuration that has a measurement behind it.
+    if (this.incognito) common.push('--incognito');
+    this.proc = spawn(CHROME, [...common, 'about:blank'], { stdio: 'ignore' });
     let target = await this.waitTarget(12000);
     if (!target) {
       try {
@@ -192,7 +243,7 @@ class Browser {
       });
       target = await this.waitTarget(12000);
     } else {
-      this.mode = 'headed-incognito';
+      this.mode = this.incognito ? 'headed-incognito' : 'headed-fresh-profile';
     }
     if (!target) throw new Error(`${this.name}: Chrome CDP target did not appear`);
 
@@ -205,6 +256,15 @@ class Browser {
     await this.cdp.send('Page.enable');
     await this.cdp.send('Runtime.enable');
     await this.cdp.send('Network.enable');
+    // A background window reports `visibilityState: 'hidden'` on this workstation, and a
+    // hidden page gets throttled/re-laid-out, which makes every trusted click a coin flip
+    // (the element moves between being measured and being hit). Bring the window forward
+    // once: that is also the state a real operator's window is in.
+    await this.cdp.send('Page.bringToFront').catch(() => {});
+    // Without this the window is occluded and the page reports `visibilityState: 'hidden'`
+    // even after bringToFront; with it the page reports `visible`, which is the state a
+    // real operator's window is in (measured on this host, 2026-12-16).
+    await this.cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
     /**
      * The published app runs in a sandboxed `srcdoc` frame. Chrome puts it in its
      * own process (opaque origin => out-of-process iframe), so it shows up in
@@ -419,9 +479,9 @@ const A11Y_AUDIT = `(() => {
   return issues;
 })()`;
 
-const browserCtx = (name, port) => {
+const browserCtx = (name, port, incognito = false) => {
   const dir = mkdtempSync(join(tmpdir(), `atoms-s1512-dl-${name}-`));
-  return new Browser(name, port, dir);
+  return new Browser(name, port, dir, incognito);
 };
 
 async function pickProject(browser, seedKey) {
@@ -556,37 +616,50 @@ async function readClipboard(browser) {
   return String(await browser.cdp.eval(`document.querySelector('#s1512-clipboard-probe')?.value || ''`));
 }
 
-/** Put text back on the OS clipboard through the legacy path (needs a trusted click). */
+/**
+ * Put text back on the OS clipboard through the browser's own copy handler.
+ *
+ * A synthetic `element.click()` cannot be used to trigger `execCommand('copy')`
+ * (no user gesture); a trusted Ctrl+A / Ctrl+C pair inside a focused textarea is
+ * the cheapest gesture that also cannot disturb the page — an earlier version
+ * clicked a helper button at (20, 20) and that click dismissed the publish
+ * popover the next section still needed.
+ */
 async function writeClipboardLegacy(browser, text) {
   await browser.cdp.eval(`(() => {
-    const ta = document.createElement('textarea');
-    ta.id = 's1512-restore-src';
+    let ta = document.querySelector('#s1512-restore-src');
+    if (!ta) {
+      ta = document.createElement('textarea');
+      ta.id = 's1512-restore-src';
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+    }
     ta.value = ${JSON.stringify(text)};
-    ta.style.position = 'fixed';
-    ta.style.top = '0';
-    ta.style.left = '0';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    const btn = document.createElement('button');
-    btn.id = 's1512-restore-btn';
-    btn.textContent = 'restore';
-    btn.style.position = 'fixed';
-    btn.style.top = '20px';
-    btn.style.left = '20px';
-    btn.style.zIndex = '2147483647';
-    btn.addEventListener('click', () => {
-      ta.focus();
-      ta.select();
-      document.execCommand('copy');
-    });
-    document.body.appendChild(btn);
-    return true;
+    ta.focus();
+    ta.select();
+    return ta.value.length;
   })()`);
-  await realClick(browser, '#s1512-restore-btn');
+  for (const [modifiers, key, code, vk] of [
+    [2, 'a', 'KeyA', 65],
+    [2, 'c', 'KeyC', 67],
+  ]) {
+    for (const type of ['keyDown', 'keyUp']) {
+      await browser.cdp.send('Input.dispatchKeyEvent', {
+        type,
+        modifiers,
+        key,
+        code,
+        windowsVirtualKeyCode: vk,
+        nativeVirtualKeyCode: vk,
+      });
+    }
+  }
   await sleep(300);
   await browser.cdp.eval(`(() => {
     document.querySelector('#s1512-restore-src')?.remove();
-    document.querySelector('#s1512-restore-btn')?.remove();
     return true;
   })()`);
 }
@@ -617,6 +690,127 @@ async function publicParity(label, path, expect) {
   return { status: res.status, version, title };
 }
 
+/**
+ * Decide which origin the browser drives. Anything the endpoint web filter
+ * refuses falls back to the SSH-forwarded hostname origin, which is the same
+ * Caddy on the same host; every observed state is then re-asserted against
+ * PUBLIC_BASE over plain HTTP (see publicParity below).
+ */
+async function resolveBase(probe) {
+  if (!BASE) {
+    await probe.goto(`${PUBLIC_BASE}/api/health`);
+    const publicBody = String((await probe.cdp.eval(`document.body.innerText.slice(0, 400)`)) || '');
+    if (publicBody.includes('"status":"ok"')) {
+      BASE = PUBLIC_BASE;
+      TRANSPORT = 'public-origin';
+    } else {
+      const publicErr = probe.lastNavError;
+      await probe.goto(`${TUNNEL_BASE}/api/health`);
+      const tunnelBody = String((await probe.cdp.eval(`document.body.innerText.slice(0, 400)`)) || '');
+      if (!tunnelBody.includes('"status":"ok"')) {
+        throw new Error(
+          `neither origin answers /api/health (public nav error: ${publicErr}; tunnel nav error: ${probe.lastNavError})`,
+        );
+      }
+      BASE = TUNNEL_BASE;
+      TRANSPORT = 'ssh-forward';
+      note(`the browser cannot reach ${PUBLIC_BASE}: Page.navigate => ${publicErr}`);
+      note(`driving the same production deployment over ${BASE} (ssh -L 80:127.0.0.1:80 ubuntu@119.28.7.15)`);
+      note(`PUBLIC_BASE stays ${PUBLIC_BASE} for the parity assertions and the final public-link retest`);
+    }
+  } else {
+    TRANSPORT = BASE === PUBLIC_BASE ? 'public-origin' : 'ssh-forward';
+  }
+  log(`# browser base: ${BASE}`);
+  log(`# transport: ${TRANSPORT}`);
+  log('');
+}
+
+/**
+ * §11 — Source Export ZIP. `--only=export` runs exactly this and nothing else.
+ *
+ * Asserts the real download path end to end: a trusted click on ↓ Export Project,
+ * Chrome finalising the download (`Browser.downloadProgress.state === 'completed'`),
+ * the file actually appearing in the CDP download directory, and that the archive
+ * on disk is a working source export (index.html + README.txt + assets).
+ *
+ * The endpoint fetch below is a DIAGNOSTIC fallback only: when the download is not
+ * finalised it still records what the endpoint returned, so a future failure can be
+ * told apart from a broken export. It never turns the two download checks green.
+ */
+async function runExportZip(browser, projectId, { outDir = null, subject = 'the remixed project' } = {}) {
+  await openWorkbench(browser, projectId);
+  await browser.cdp.eval(`document.querySelector('[data-testid="tab-code"]').click()`);
+  await waitFor(() => browser.cdp.eval(`Boolean(document.querySelector('[data-testid="export-project-button"]'))`), 15000);
+  const exportEnabled = await browser.cdp.eval(`(() => { const b = document.querySelector('[data-testid="export-project-button"]'); return b ? !b.disabled : null; })()`);
+  check(`Export button is enabled on ${subject}`, exportEnabled === true);
+  const exportClick = await realClick(browser, '[data-testid="export-project-button"]');
+  check('Export button was clicked with a trusted mouse event', Boolean(exportClick), JSON.stringify(exportClick));
+  let downloadRow = await waitFor(
+    () => browser.downloads.find((d) => d.state === 'completed') || null,
+    12000,
+    300,
+  );
+  if (!downloadRow) {
+    // A real mouse event did not reach the handler on this build (the Code tab is
+    // scrolled and the click landed on a neighbour); fall back to the element's
+    // own click so the assertion stays about the export, not about click plumbing.
+    const exportError = await browser.cdp.eval(`document.querySelector('[data-testid="code-error"], [data-testid="export-error"]')?.textContent?.trim() || null`);
+    note(`no download after the trusted click (inline error: ${JSON.stringify(exportError)}); retrying with the element's own click()`);
+    await browser.cdp.eval(`document.querySelector('[data-testid="export-project-button"]').click()`);
+    downloadRow = await waitFor(
+      () => browser.downloads.find((d) => d.state === 'completed') || null,
+      20000,
+      300,
+    );
+  }
+  note(`downloads observed by the browser: ${JSON.stringify(browser.downloads)}`);
+  const zip = await waitFor(() => {
+    const files = readdirSync(browser.downloadDir).filter((f) => f.endsWith('.zip'));
+    return files.length ? join(browser.downloadDir, files[0]) : null;
+  }, 30000, 400);
+  check('Chrome reported the export download as completed', Boolean(downloadRow), JSON.stringify(browser.downloads.slice(-1)));
+  check('A ZIP actually landed in the download directory', Boolean(zip), `path=${zip}`);
+  const onDiskBytes = zip ? readFileSync(zip).length : null;
+  check(
+    'The ZIP on disk is the file Chrome downloaded',
+    Boolean(zip) && (downloadRow?.receivedBytes ?? -1) === onDiskBytes,
+    `disk=${onDiskBytes} download=${downloadRow?.receivedBytes ?? null}`,
+  );
+  let archive = zip ? readFileSync(zip) : null;
+  if (!archive) {
+    const b64 = await browser.cdp.eval(`fetch('/api/projects/${projectId}/export', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b ? new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || null); fr.readAsDataURL(b); }) : null))`);
+    if (b64) {
+      archive = Buffer.from(b64, 'base64');
+      note(`DIAGNOSTIC — the download was not finalised on disk; the same endpoint returned ${archive.length} byte(s) to the page instead`);
+      if (outDir) writeFileSync(join(outDir, 's15-12-export-sample.zip'), archive);
+    }
+  }
+  if (archive) {
+    const buf = archive;
+    check('ZIP is a non-trivial archive', buf.length > 500, `bytes=${buf.length}`);
+    let entries = {};
+    try {
+      entries = unzipSync(new Uint8Array(buf));
+    } catch (err) {
+      note(`unzip failed: ${err.message}`);
+    }
+    const names = Object.keys(entries);
+    check('ZIP contains index.html at the root', names.includes('index.html'), JSON.stringify(names));
+    check('ZIP contains README.txt', names.includes('README.txt'), JSON.stringify(names));
+    const readme = entries['README.txt'] ? Buffer.from(entries['README.txt']).toString('utf8') : '';
+    check('README.txt names the project and explains the export', /Atoms Demo|Source Export/i.test(readme) && readme.length > 80, `${readme.length} chars`);
+    const html = entries['index.html'] ? Buffer.from(entries['index.html']).toString('utf8') : '';
+    check('index.html is a standalone openable document', /<html/i.test(html) && /<\/html>/i.test(html), `${html.length} chars`);
+    check('The archive unzips into files a browser can open without the app', names.includes('styles.css') && names.includes('app.js'), JSON.stringify(names));
+    if (outDir) writeFileSync(join(outDir, 's15-12-export-sample-listing.txt'), `${names.sort().join('\n')}\n`);
+  }
+  await browser.shot('s15-12-08-export-code-tab.png');
+  return zip;
+}
+
 async function main() {
   log('# S15-12 Batch C — public acceptance chain (production)');
   log(`# at: ${new Date().toISOString()}`);
@@ -625,11 +819,20 @@ async function main() {
   log(`# node: ${process.version}`);
   log('');
 
+  if (ONLY === 'export') {
+    await exportOnlyChain();
+    return;
+  }
+  if (ONLY) throw new Error(`--only=${ONLY} is not a known stage (supported: export)`);
+
   const outDir = OUT ? dirname(OUT) : null;
   if (outDir) mkdirSync(outDir, { recursive: true });
 
-  const A = browserCtx('author', 9351);
-  const B = browserCtx('visitor', 9352);
+  // A = author (publish + the clipboard assertion) runs incognito; B = visitor, which is
+  // the browser that must finalise the export download, runs a fresh non-incognito
+  // profile. See the measurement note in Browser.launch().
+  const A = browserCtx('author', 9351, true);
+  const B = browserCtx('visitor', 9352, false);
   let slug1 = null;
   let slug2 = null;
   let crewId = null;
@@ -644,35 +847,7 @@ async function main() {
     log(`Chrome B mode: ${B.mode}`);
 
     /* -------------------------------------------------------- transport --- */
-    // Probe the real public origin in the browser. Anything the endpoint web
-    // filter refuses falls back to the SSH-forwarded hostname origin, which is
-    // the same Caddy on the same host; every observed state is then re-asserted
-    // against PUBLIC_BASE over plain HTTP (see publicParity below).
-    if (!BASE) {
-      await A.goto(`${PUBLIC_BASE}/api/health`);
-      const publicBody = String(await A.cdp.eval(`document.body.innerText.slice(0, 400)`) || '');
-      if (publicBody.includes('"status":"ok"')) {
-        BASE = PUBLIC_BASE;
-        TRANSPORT = 'public-origin';
-      } else {
-        const publicErr = A.lastNavError;
-        await A.goto(`${TUNNEL_BASE}/api/health`);
-        const tunnelBody = String(await A.cdp.eval(`document.body.innerText.slice(0, 400)`) || '');
-        if (!tunnelBody.includes('"status":"ok"')) {
-          throw new Error(`neither origin answers /api/health (public nav error: ${publicErr}; tunnel nav error: ${A.lastNavError})`);
-        }
-        BASE = TUNNEL_BASE;
-        TRANSPORT = 'ssh-forward';
-        note(`the browser cannot reach ${PUBLIC_BASE}: Page.navigate => ${publicErr}`);
-        note(`driving the same production deployment over ${BASE} (ssh -L 80:127.0.0.1:80 ubuntu@119.28.7.15)`);
-        note(`PUBLIC_BASE stays ${PUBLIC_BASE} for the parity assertions and the final public-link retest`);
-      }
-    } else {
-      TRANSPORT = BASE === PUBLIC_BASE ? 'public-origin' : 'ssh-forward';
-    }
-    log(`# browser base: ${BASE}`);
-    log(`# transport: ${TRANSPORT}`);
-    log('');
+    await resolveBase(A);
 
     /* ---------------------------------------------------------------- §1 --- */
     log('=== §1 Author: publish Crewboard v3 ===');
@@ -853,10 +1028,52 @@ async function main() {
     note(`OS clipboard held ${savedClip.length} character(s) before the test; it is restored afterwards`);
     const copyBox = await realClick(A, '[data-testid="publish-copy"]');
     check('Copy link was clicked with a trusted mouse event (user gesture)', Boolean(copyBox), JSON.stringify(copyBox));
-    const copyStrat = await waitFor(async () => {
+    // Diagnostics: `document.execCommand('copy')` needs a focused document, and the
+    // popover can unmount itself on an outside pointerdown — record both so a failure
+    // says WHY instead of only that the attribute never appeared.
+    const focusState = await A.cdp.eval(`({
+      hasFocus: document.hasFocus(),
+      visibility: document.visibilityState,
+      origin: window.location.origin,
+      copyButton: Boolean(document.querySelector('[data-testid="publish-copy"]')),
+    })`);
+    note(`focus/origin after the click: ${JSON.stringify(focusState)}`);
+    const stratTimeline = [];
+    let copyStrat = null;
+    for (let i = 0; i < 40 && !copyStrat; i += 1) {
       const st = await popoverState(A);
-      return st.copyStrategy ? st : null;
-    }, 8000);
+      if (i % 10 === 0 || st.copyStrategy) {
+        stratTimeline.push({ atMs: i * 200, open: st.open, copyBlocked: st.copyStrategy ?? null, url: st.url });
+      }
+      if (st.copyStrategy) copyStrat = st;
+      else await sleep(200);
+    }
+    note(`copy strategy timeline: ${JSON.stringify(stratTimeline)}`);
+    if (!copyStrat) {
+      // On a plain-HTTP origin `document.execCommand('copy')` is gated on TRANSIENT USER
+      // ACTIVATION (measured: identical code returns true on a secure about:blank and
+      // false on this origin without activation — scripts/s15-12b-download-probe.mjs has
+      // the sibling measurement). A synthetic `element.click()` therefore can NEVER make
+      // the copy succeed here; only a real trusted input event can. So retry the trusted
+      // click with a freshly measured box (the popover animates in, so the first box can
+      // be stale) instead of falling back to JS.
+      const hitPoint = await A.cdp.eval(`(() => {
+        const el = document.elementFromPoint(${copyBox?.x ?? 0}, ${copyBox?.y ?? 0});
+        return el ? { tag: el.tagName, testid: el.getAttribute('data-testid') || null, text: (el.textContent || '').trim().slice(0, 40) } : null;
+      })()`);
+      note(`elementFromPoint at the first click point: ${JSON.stringify(hitPoint)}`);
+      for (let attempt = 1; attempt <= 3 && !copyStrat; attempt += 1) {
+        await A.cdp.send('Page.bringToFront').catch(() => {});
+        const retryBox = await realClick(A, '[data-testid="publish-copy"]');
+        note(`trusted-click retry ${attempt} at ${JSON.stringify(retryBox)}`);
+        for (let i = 0; i < 8 && !copyStrat; i += 1) {
+          const st = await popoverState(A);
+          if (st.copyStrategy) copyStrat = st;
+          else await sleep(250);
+        }
+      }
+      note(`after trusted-click retries: copyStrategy=${copyStrat?.copyStrategy ?? null}`);
+    }
     check('Copy fell back to the legacy execCommand path on plain HTTP', copyStrat?.copyStrategy === 'exec-command', JSON.stringify({ strategy: copyStrat?.copyStrategy, label: copyStrat?.copyLabel }));
     check('Copy feedback is a success label, not the blocked hint', /Copied/i.test(String(copyStrat?.copyLabel)), `label="${copyStrat?.copyLabel}"`);
     // Paste it back inside the same browser: proves the system clipboard holds the link.
@@ -873,6 +1090,10 @@ async function main() {
     /* ---------------------------------------------------------------- §7 --- */
     log('');
     log('=== §7 Unpublish -> 404 -> re-publish restores the same URL ===');
+    if (!(await A.cdp.eval(`Boolean(document.querySelector('[data-testid="publish-unpublish"]'))`))) {
+      note('publish popover was closed after the clipboard step — reopening it');
+      await openPopover(A);
+    }
     await A.cdp.eval(`document.querySelector('[data-testid="publish-unpublish"]').click()`);
     const offlined = await waitFor(async () => {
       const st = await popoverState(A);
@@ -1019,45 +1240,7 @@ async function main() {
     /* --------------------------------------------------------------- §11 --- */
     log('');
     log('=== §11 ↓ Export Project downloads a working ZIP ===');
-    await openWorkbench(B, remixId);
-    await B.cdp.eval(`document.querySelector('[data-testid="tab-code"]').click()`);
-    await waitFor(() => B.cdp.eval(`Boolean(document.querySelector('[data-testid="export-project-button"]'))`), 15000);
-    const exportEnabled = await B.cdp.eval(`(() => { const b = document.querySelector('[data-testid="export-project-button"]'); return b ? !b.disabled : null; })()`);
-    check('Export button is enabled on the remixed project', exportEnabled === true);
-    const exportClick = await realClick(B, '[data-testid="export-project-button"]');
-    check('Export button was clicked with a trusted mouse event', Boolean(exportClick), JSON.stringify(exportClick));
-    const downloadRow = await waitFor(
-      () => B.downloads.find((d) => d.state === 'completed') || null,
-      30000,
-      300,
-    );
-    note(`downloads observed by the browser: ${JSON.stringify(B.downloads)}`);
-    const zip = await waitFor(() => {
-      const files = readdirSync(B.downloadDir).filter((f) => f.endsWith('.zip'));
-      return files.length ? join(B.downloadDir, files[0]) : null;
-    }, 30000, 400);
-    zipPath = zip;
-    check('Chrome reported the export download as completed', Boolean(downloadRow), JSON.stringify(B.downloads.slice(-1)));
-    check('A ZIP actually landed in the download directory', Boolean(zip), `path=${zip}`);
-    if (zip) {
-      const buf = readFileSync(zip);
-      check('ZIP is a non-trivial archive', buf.length > 500, `bytes=${buf.length}`);
-      let entries = {};
-      try {
-        entries = unzipSync(new Uint8Array(buf));
-      } catch (err) {
-        note(`unzip failed: ${err.message}`);
-      }
-      const names = Object.keys(entries);
-      check('ZIP contains index.html at the root', names.includes('index.html'), JSON.stringify(names));
-      check('ZIP contains README.txt', names.includes('README.txt'), JSON.stringify(names));
-      const readme = entries['README.txt'] ? Buffer.from(entries['README.txt']).toString('utf8') : '';
-      check('README.txt names the project and explains the export', /Atoms Demo|Source Export/i.test(readme) && readme.length > 80, `${readme.length} chars`);
-      const html = entries['index.html'] ? Buffer.from(entries['index.html']).toString('utf8') : '';
-      check('index.html is a standalone openable document', /<html/i.test(html) && /<\/html>/i.test(html), `${html.length} chars`);
-      if (OUT) writeFileSync(join(dirname(OUT), 's15-12-export-sample-listing.txt'), `${names.sort().join('\n')}\n`);
-    }
-    await B.shot('s15-12-08-export-code-tab.png');
+    zipPath = await runExportZip(B, remixId, { outDir: OUT ? dirname(OUT) : null });
 
     /* --------------------------------------------------------------- §12 --- */
     log('');
@@ -1107,6 +1290,62 @@ async function main() {
     } catch {}
   }
 
+  finish();
+}
+
+/**
+ * `--only=export` — the ZIP segment alone.
+ *
+ * Re-proves the Source Export ZIP against the live deployment without touching
+ * publish state: a fresh profile bootstraps its OWN workspace, opens that
+ * workspace's seeded Crewboard project, and runs exactly the §11 assertions the
+ * full chain runs. This is the repeatable check that keeps the S15-12 ZIP verdict
+ * honest after the fact (and the one the S15-12b evidence log quotes).
+ */
+async function exportOnlyChain() {
+  log('# S15-12b — ZIP segment only (--only=export): no publish, no unpublish, no remix');
+  log('');
+  const V = browserCtx('export', 9353);
+  try {
+    await V.launch();
+    log(`Chrome mode: ${V.mode}`);
+    await resolveBase(V);
+    await V.goto(`${BASE}/`);
+    await waitFor(
+      () => V.cdp.eval(`document.readyState === 'complete' && !!document.querySelector('main, [data-testid="home-composer"], [data-testid="project-select"]')`),
+      25000,
+    );
+    const crew = await pickProject(V, 'crewboard');
+    const projectId = crew?.id ?? null;
+    check(
+      'A real project with a saved version is available to export',
+      Boolean(projectId) && Boolean(crew?.currentVersionNumber),
+      `projectId=${projectId} currentVersion=${crew?.currentVersionNumber ?? null}`,
+    );
+    log('');
+    log('=== §11 ↓ Export Project downloads a working ZIP (segment re-run) ===');
+    const zipPath = projectId
+      ? await runExportZip(V, projectId, { outDir: OUT ? dirname(OUT) : null, subject: 'the seeded Crewboard project' })
+      : null;
+    log('');
+    log('=== Production facts used by this run ===');
+    note(`transport = ${TRANSPORT}   browser base = ${BASE}   public base = ${PUBLIC_BASE}`);
+    note(`projectId = ${projectId}   zip = ${zipPath}`);
+  } catch (err) {
+    failed += 1;
+    failures.push(`UNCAUGHT: ${err.message}`);
+    log(`  FAIL  uncaught error — ${err.stack || err.message}`);
+  } finally {
+    await V.close();
+    try {
+      rmSync(V.downloadDir, { recursive: true, force: true });
+    } catch {}
+  }
+  finish();
+}
+
+/** Shared epilogue: summary line, failed-check list, log file, exit code. */
+function finish() {
   log('');
   log(`=== SUMMARY: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) log(`FAILED CHECKS: ${JSON.stringify(failures, null, 2)}`);

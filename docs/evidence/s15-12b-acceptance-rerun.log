@@ -1,0 +1,125 @@
+# S15-12 Batch C — public acceptance chain (production)
+# at: 2026-12-16T12:36:43.098Z
+# public base: http://119.28.7.15
+# browser base: (probing)
+# node: v22.23.1
+
+Chrome A mode: headed-incognito
+Chrome B mode: headed-fresh-profile
+  ....  the browser cannot reach http://119.28.7.15: Page.navigate => net::ERR_BLOCKED_BY_CLIENT
+  ....  driving the same production deployment over http://atoms-tunnel.test (ssh -L 80:127.0.0.1:80 ubuntu@119.28.7.15)
+  ....  PUBLIC_BASE stays http://119.28.7.15 for the parity assertions and the final public-link retest
+# browser base: http://atoms-tunnel.test
+# transport: ssh-forward
+
+=== §1 Author: publish Crewboard v3 ===
+  PASS  Author workspace bootstrapped and the Crewboard seed project exists — projectId=p_wec755f9e771_crewboard
+  PASS  Workbench opened Crewboard with its seeded draft version — draft="v3 · 4 files"
+  PASS  Publish popover lists the three seed versions — ["1","2","3"]
+  PASS  Publishing v3 returns a public /p/<slug> URL — url=http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN
+  PASS  Popover reports the link as Live and pins the live version to 3 — {"phase":"live","live":"3"}
+  PASS  PUBLIC PARITY — the published public URL already serves live v3 — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":200,"version":"3","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"}
+
+=== §2 Clean visitor sees v3 while the author is still on v3 ===
+  PASS  Public page renders the live version badge v3 — {"version":"v3","title":"Crewboard 2026 — internal talk tracker","frame":true}
+  PASS  Public page renders a sandboxed app frame
+  PASS  v3 snapshot is the search-enabled Crewboard (v3-only feature present) — {"cards":5,"hasSearch":true,"firstStatus":"Rehearsed","marker":false}
+  PASS  Public page load made zero /api/* requests (isolation) — reqs=0
+
+=== §3 Author saves a new draft v4 (live must not move) ===
+  PASS  Author edited index.html in the Code tab (draft is dirty) — true
+  PASS  "Save as new version" was clickable and clicked — clicked
+  PASS  Saving created draft v4 without touching the live pointer — draft="v4 · 4 files"
+  PASS  Visitor still sees v3 after the author saved v4 (draft ≠ live) — {"version":"v3","marker":false}
+  PASS  PUBLIC PARITY — saving draft v4 left the public URL on v3 — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":200,"version":"3","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"}
+
+=== §4 Author switches Live to v4; visitor refresh is v4 immediately ===
+  PASS  Publish popover now lists 4 versions — ["1","2","3","4"]
+  PASS  Live pointer moved to v4 without changing the slug — {"url":"http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN","live":"4"}
+  PASS  Visitor refresh shows v4 with the v4 draft content (no cache window) — {"version":"v4","marker":true}
+  PASS  PUBLIC PARITY — switching Live to v4 is visible on the public URL — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":200,"version":"4","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"}
+  PASS  Public page reload still made zero /api/* requests — reqs=0
+
+=== §5 Public page interactivity survives refresh; storage isolation ===
+  PASS  Clicking a card inside the public frame changes its status — {"before":"Rehearsed","after":"Idea"}
+  PASS  Public page persists under the per-slug public namespace — ["atoms_public_storage:yEGPLtclLB6TmMfN"]
+  PASS  Public page never writes the workspace preview namespace — []
+  PASS  Interactive state survives a public-page refresh — {"after":"Idea","persisted":"Idea"}
+
+=== §6 Copy link on a plain-HTTP origin really reaches the clipboard ===
+  ....  author origin: {"isSecureContext":false,"hasAsyncClipboard":false}
+  ....  OS clipboard held 15 character(s) before the test; it is restored afterwards
+  PASS  Copy link was clicked with a trusted mouse event (user gesture) — {"x":903,"y":257}
+  ....  focus/origin after the click: {"hasFocus":true,"visibility":"visible","origin":"http://atoms-tunnel.test","copyButton":true}
+  ....  copy strategy timeline: [{"atMs":0,"open":true,"copyBlocked":"exec-command","url":"http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN"}]
+  PASS  Copy fell back to the legacy execCommand path on plain HTTP — {"strategy":"exec-command","label":"Copied"}
+  PASS  Copy feedback is a success label, not the blocked hint — label="Copied"
+  PASS  Ctrl+V inside the browser pastes exactly the published URL — pasted="http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN"
+CLIPBOARD_URL=http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN
+PUBLIC_CLIPBOARD_EQUIVALENT=http://119.28.7.15/p/yEGPLtclLB6TmMfN
+  PASS  The operator clipboard was restored to what it held before the test — length 15 vs 15
+
+=== §7 Unpublish -> 404 -> re-publish restores the same URL ===
+  PASS  Unpublish flips the popover to Offline — {"phase":"offline","url":"http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN"}
+  PASS  Unpublished slug answers 404 instead of rendering the app — {"status":404,"body":"404 | This page could not be found."}
+  PASS  404 page renders no public app frame
+  PASS  PUBLIC PARITY — the public URL 404s while unpublished — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":404,"version":null,"title":null}
+  PASS  Re-publishing restores the exact same slug — url=http://atoms-tunnel.test/p/yEGPLtclLB6TmMfN
+  PASS  The restored link serves v4 again — {"version":"v4","status":200}
+  PASS  PUBLIC PARITY — re-publishing restored the same public URL on v4 — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":200,"version":"4","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"}
+
+=== §8 Cookie-less visitor: Remix in Workbench creates a workspace ===
+  ....  visitor document.cookie before remix: "" (HttpOnly workspace token is invisible by design)
+  ....  GET /api/projects without a session => 401
+  PASS  Remix redirects into the Workbench on /?p=<id> — url=http://atoms-tunnel.test/?p=p_f90bebf4-c432-41a4-a9e6-38075a2a1111
+  PASS  Remix opened a new "(remix)" project with a clean conversation — {"selected":"Crewboard 2026 — internal talk tracker (remix)","optionCount":3,"emptyChat":true,"projectId":"p_f90bebf4-c432-41a4-a9e6-38075a2a1111"}
+  PASS  The remixed project is editable (code editor + save available)
+
+=== §9 A second remix in the same browser reuses the workspace ===
+  PASS  Second remix grew the SAME workspace from 3 to 4 projects (no new workspace) — {"optionCount":4,"titles":["Crewboard 2026 — internal talk tracker (remix)","Crash Lab — runtime error fixture","Crewboard 2026 — internal talk tracker","Crewboard 2026 — internal talk tracker (remix)"]}
+
+=== §10 Two different slugs keep separate interactive state ===
+  PASS  Visitor can reopen the remixed project in its workbench
+  PASS  A second, different slug was published — slug1=yEGPLtclLB6TmMfN slug2=JIN1dyVVmVq84iQD
+  PASS  PUBLIC PARITY — the second public URL serves its own live v1 — {"url":"http://119.28.7.15/p/JIN1dyVVmVq84iQD","status":200,"version":"1","title":"Crewboard 2026 — internal talk tracker (remix) · Atoms Demo"}
+  PASS  Second slug renders its own live version — version=v1
+  PASS  Second slug starts from its own state, not the first slug's persisted state — {"slug1Status":"Idea","slug2Status":"Rehearsed"}
+  PASS  Each slug gets its own public storage namespace — ["atoms_public_storage:yEGPLtclLB6TmMfN","atoms_public_storage:JIN1dyVVmVq84iQD"]
+  PASS  First slug still holds its own state after visiting the second — {"expected":"Idea","got":"Idea"}
+
+=== §11 ↓ Export Project downloads a working ZIP ===
+  PASS  Export button is enabled on the remixed project
+  PASS  Export button was clicked with a trusted mouse event — {"x":575,"y":564}
+  ....  downloads observed by the browser: [{"guid":"f138799f-a51d-4be0-86d2-21984b78dd91","url":"blob:http://atoms-tunnel.test/658ebfa4-276f-46ad-8598-554f9a28ac20","filename":"crewboard-2026-internal-talk-tracker-remix-v1.zip","state":"completed","receivedBytes":5733}]
+  PASS  Chrome reported the export download as completed — [{"guid":"f138799f-a51d-4be0-86d2-21984b78dd91","url":"blob:http://atoms-tunnel.test/658ebfa4-276f-46ad-8598-554f9a28ac20","filename":"crewboard-2026-internal-talk-tracker-remix-v1.zip","state":"completed","receivedBytes":5733}]
+  PASS  A ZIP actually landed in the download directory — path=C:\Users\PC\AppData\Local\Temp\atoms-s1512-dl-visitor-yr5uP2\crewboard-2026-internal-talk-tracker-remix-v1.zip
+  PASS  The ZIP on disk is the file Chrome downloaded — disk=5733 download=5733
+  PASS  ZIP is a non-trivial archive — bytes=5733
+  PASS  ZIP contains index.html at the root — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+  PASS  ZIP contains README.txt — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+  PASS  README.txt names the project and explains the export — 830 chars
+  PASS  index.html is a standalone openable document — 2121 chars
+  PASS  The archive unzips into files a browser can open without the app — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+
+=== §12 Console / exception / a11y audit ===
+  PASS  Author browser: zero JS console errors — []
+  PASS  Author browser: zero uncaught page exceptions — []
+  PASS  Visitor browser: zero JS console errors — []
+  PASS  Visitor browser: zero uncaught page exceptions — []
+  PASS  Workbench: zero a11y findings (labels/names/dup ids/lang) — []
+  PASS  Public page: zero a11y findings — []
+  PASS  Published app inside the sandbox: zero a11y findings — []
+
+=== §13 Final public-link retest (real public URL, out of band) ===
+  PASS  PUBLIC PARITY — slug1 still serves live v4 on the public URL — {"url":"http://119.28.7.15/p/yEGPLtclLB6TmMfN","status":200,"version":"4","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"}
+  PASS  PUBLIC PARITY — slug2 still serves live v1 on the public URL — {"url":"http://119.28.7.15/p/JIN1dyVVmVq84iQD","status":200,"version":"1","title":"Crewboard 2026 — internal talk tracker (remix) · Atoms Demo"}
+  PASS  Both published links answer 200 on the public URL after the whole chain — {"slug1":{"status":200,"version":"4","title":"Crewboard 2026 — internal talk tracker · Atoms Demo"},"slug2":{"status":200,"version":"1","title":"Crewboard 2026 — internal talk tracker (remix) · Atoms Demo"}}
+
+=== Production facts used by this run ===
+  ....  transport = ssh-forward   browser base = http://atoms-tunnel.test   public base = http://119.28.7.15
+  ....  slug1 = yEGPLtclLB6TmMfN  (Crewboard, live v4)  public URL = http://119.28.7.15/p/yEGPLtclLB6TmMfN
+  ....  slug2 = JIN1dyVVmVq84iQD  (remix, live v1)      public URL = http://119.28.7.15/p/JIN1dyVVmVq84iQD
+  ....  crewId = p_wec755f9e771_crewboard  remixId = p_f90bebf4-c432-41a4-a9e6-38075a2a1111
+  ....  zip = C:\Users\PC\AppData\Local\Temp\atoms-s1512-dl-visitor-yr5uP2\crewboard-2026-internal-talk-tracker-remix-v1.zip
+
+=== SUMMARY: 68 passed, 0 failed ===

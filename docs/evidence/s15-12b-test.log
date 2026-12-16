@@ -1,0 +1,41 @@
+
+> atoms-demo@0.1.0 test
+> vitest run
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/public/__tests__/storage.test.ts [2m([22m[2m14 tests[22m[2m)[22m[90m 22[2mms[22m[39m
+ [32m✓[39m src/lib/client/__tests__/clipboard.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/lib/publish/__tests__/view.test.ts [2m([22m[2m24 tests[22m[2m)[22m[90m 26[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 21[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/context-memory.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/parser.test.ts [2m([22m[2m12 tests[22m[2m)[22m[90m 34[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/context.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/guard.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [2m[90m↓[39m[22m src/lib/db/__tests__/versions.integration.test.ts [2m([22m[2m4 tests[22m[2m | [22m[33m4 skipped[39m[2m)[22m
+ [32m✓[39m src/lib/runtime/__tests__/mock-resolve.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 37[2mms[22m[39m
+ [32m✓[39m src/lib/public/__tests__/public-source-freeze.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 24[2mms[22m[39m
+ [32m✓[39m src/lib/client/__tests__/view-model.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 19[2mms[22m[39m
+ [32m✓[39m src/lib/__tests__/presets.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 25[2mms[22m[39m
+ [32m✓[39m src/lib/client/__tests__/streaming.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 14[2mms[22m[39m
+ [32m✓[39m src/lib/preview/__tests__/bridge-selection.test.ts [2m([22m[2m10 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 15[2mms[22m[39m
+ [32m✓[39m src/lib/seed/__tests__/seed.test.ts [2m([22m[2m8 tests[22m[2m)[22m[90m 21[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/retry-prompt.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 13[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/files-merge.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 20[2mms[22m[39m
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts [2m([22m[2m6 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m src/components/__tests__/ui-polish.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 15[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/public-remix-guard.test.ts [2m([22m[2m11 tests[22m[2m)[22m[90m 26[2mms[22m[39m
+ [32m✓[39m src/lib/db/__tests__/publications.test.ts [2m([22m[2m13 tests[22m[2m)[22m[90m 186[2mms[22m[39m
+ [32m✓[39m src/lib/runtime/__tests__/resolve-signature.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts [2m([22m[2m3 tests[22m[2m)[22m[90m 18[2mms[22m[39m
+ [32m✓[39m src/lib/export/__tests__/zip.test.ts [2m([22m[2m5 tests[22m[2m)[22m[90m 28[2mms[22m[39m
+ [32m✓[39m src/lib/db/__tests__/schema-publications.test.ts [2m([22m[2m4 tests[22m[2m)[22m[90m 9[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m26 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (27)[39m
+[2m      Tests [22m [1m[32m235 passed[39m[22m[2m | [22m[33m4 skipped[39m[90m (239)[39m
+[2m   Start at [22m 19:37:46
+[2m   Duration [22m 4.49s[2m (transform 4.46s, setup 0ms, collect 13.76s, tests 700ms, environment 14ms, prepare 9.07s)[22m
+

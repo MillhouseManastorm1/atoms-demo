@@ -1,0 +1,36 @@
+# S15-12 Batch C — public acceptance chain (production)
+# at: 2026-12-16T12:40:21.453Z
+# public base: http://119.28.7.15
+# browser base: (probing)
+# node: v22.23.1
+
+# S15-12b — ZIP segment only (--only=export): no publish, no unpublish, no remix
+
+Chrome mode: headed-fresh-profile
+  ....  the browser cannot reach http://119.28.7.15: Page.navigate => net::ERR_BLOCKED_BY_CLIENT
+  ....  driving the same production deployment over http://atoms-tunnel.test (ssh -L 80:127.0.0.1:80 ubuntu@119.28.7.15)
+  ....  PUBLIC_BASE stays http://119.28.7.15 for the parity assertions and the final public-link retest
+# browser base: http://atoms-tunnel.test
+# transport: ssh-forward
+
+  PASS  A real project with a saved version is available to export — projectId=p_w9b3abee2c6e_crewboard currentVersion=3
+
+=== §11 ↓ Export Project downloads a working ZIP (segment re-run) ===
+  PASS  Export button is enabled on the seeded Crewboard project
+  PASS  Export button was clicked with a trusted mouse event — {"x":575,"y":564}
+  ....  downloads observed by the browser: [{"guid":"356470ad-23e7-4a2e-80f5-8942930115fb","url":"blob:http://atoms-tunnel.test/00078821-6ddb-4996-8b30-48814395aca7","filename":"crewboard-2026-internal-talk-tracker-v3.zip","state":"completed","receivedBytes":5703}]
+  PASS  Chrome reported the export download as completed — [{"guid":"356470ad-23e7-4a2e-80f5-8942930115fb","url":"blob:http://atoms-tunnel.test/00078821-6ddb-4996-8b30-48814395aca7","filename":"crewboard-2026-internal-talk-tracker-v3.zip","state":"completed","receivedBytes":5703}]
+  PASS  A ZIP actually landed in the download directory — path=C:\Users\PC\AppData\Local\Temp\atoms-s1512-dl-export-UlpqVt\crewboard-2026-internal-talk-tracker-v3.zip
+  PASS  The ZIP on disk is the file Chrome downloaded — disk=5703 download=5703
+  PASS  ZIP is a non-trivial archive — bytes=5703
+  PASS  ZIP contains index.html at the root — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+  PASS  ZIP contains README.txt — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+  PASS  README.txt names the project and explains the export — 814 chars
+  PASS  index.html is a standalone openable document — 2075 chars
+  PASS  The archive unzips into files a browser can open without the app — ["app.js","index.html","styles.css","ARCHITECTURE.md","README.txt"]
+
+=== Production facts used by this run ===
+  ....  transport = ssh-forward   browser base = http://atoms-tunnel.test   public base = http://119.28.7.15
+  ....  projectId = p_w9b3abee2c6e_crewboard   zip = C:\Users\PC\AppData\Local\Temp\atoms-s1512-dl-export-UlpqVt\crewboard-2026-internal-talk-tracker-v3.zip
+
+=== SUMMARY: 12 passed, 0 failed ===
