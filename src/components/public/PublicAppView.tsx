@@ -1,7 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createBridgeToken, guardBridgeMessage } from '@/lib/preview/bridge-guard';
+import {
+  createBridgeToken,
+  guardBridgeMessage,
+  type DbRequest,
+} from '@/lib/preview/bridge-guard';
+import { dbResponse, runDbRequest } from '@/lib/preview/db-bridge';
 import { buildSrcDoc, PREVIEW_SANDBOX } from '@/lib/preview/srcdoc';
 import {
   applyStorageMessage,
@@ -18,6 +23,13 @@ import {
  * mount and never mounts any workspace API. The only interactive network action
  * is the explicit user-clicked `Remix in Workbench` button, which posts to the
  * dedicated public endpoint `/api/public/publications/[slug]/remix`.
+ *
+ * Data (tier 1, §T1-D6): the published app may use `window.atomsDb`, which posts
+ * `db.request` to this page instead of calling an API (the frame keeps
+ * `connect-src 'none'`, §T1-D1). This view is the parent that answers it — and
+ * the only endpoint it may name is the public data API of the slug it is showing,
+ * pinned to `scope = 'public'` (§T1-D3), so an anonymous visitor can never reach
+ * the author's `preview` rows.
  *
  * Sandbox + CSP are the ones the workspace preview already uses
  * (`buildSrcDoc` → strict meta CSP as the first `<head>` child, `connect-src
@@ -64,6 +76,24 @@ export default function PublicAppView({ slug, title, versionNumber, files }: Pub
   useEffect(() => {
     if (!doc) return;
 
+    /**
+     * §T1-D3 / §T1-D6: the only data endpoint this page may call. The base path
+     * is built from the slug this page was rendered for, and the relay refuses
+     * any answer that does not come back carrying `scope: 'public'`.
+     */
+    const answerDbRequest = async (request: DbRequest, token: string) => {
+      const frameWindow = iframeRef.current?.contentWindow ?? null;
+      const outcome = await runDbRequest(
+        { apiBasePath: `/api/public/publications/${encodeURIComponent(slug)}`, scope: 'public' },
+        request,
+      );
+      if (!frameWindow) return;
+      frameWindow.postMessage(
+        dbResponse({ token, projectId: slug, requestId: request.requestId, outcome }),
+        '*',
+      );
+    };
+
     const onMessage = (event: MessageEvent) => {
       const frame = iframeRef.current;
       const result = guardBridgeMessage({
@@ -73,6 +103,14 @@ export default function PublicAppView({ slug, title, versionNumber, files }: Pub
         event: { source: event.source, origin: event.origin, data: event.data },
       });
       if (!result.ok) return;
+
+      if (result.message.type === 'db.request') {
+        // §T1-D1: the sandbox has no network path, so this page is the only
+        // thing that may run the query — with its own credentials and its own
+        // pinned scope, never with anything the frame chooses.
+        void answerDbRequest(result.message, doc.token);
+        return;
+      }
 
       if (result.message.type === 'storage') {
         // Read-modify-write through the public namespace only. A failed write

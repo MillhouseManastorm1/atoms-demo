@@ -1,10 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chip, cx, Spinner } from '@/components/ui';
 import type { RuntimeErrorPayload } from '@/lib/client/run-stream';
 import type { BridgeStorageSeed } from '@/lib/preview/bridge';
-import { createBridgeToken, guardBridgeMessage, type BridgeMessage } from '@/lib/preview/bridge-guard';
+import {
+  createBridgeToken,
+  guardBridgeMessage,
+  type BridgeMessage,
+  type DbRequest,
+} from '@/lib/preview/bridge-guard';
+import { dbResponse, runDbRequest, type DbBridgeTarget } from '@/lib/preview/db-bridge';
 import { buildSrcDoc, PREVIEW_SANDBOX } from '@/lib/preview/srcdoc';
 
 /**
@@ -15,6 +21,11 @@ import { buildSrcDoc, PREVIEW_SANDBOX } from '@/lib/preview/srcdoc';
  * as the first `<head>` child. Every render mints a fresh random bridge token and
  * every inbound message must pass source + origin + schema + token checks before
  * anything is displayed (see `guardBridgeMessage`).
+ *
+ * Data (§T1-D1): the frame has `connect-src 'none'`, so the app cannot call an
+ * API itself. `window.atomsDb` posts `db.request` here instead, and this pane —
+ * not the sandbox — turns it into a real call on the workspace data API pinned
+ * to `scope = 'preview'` (§T1-D3), then posts back `db.response`.
  */
 
 type LogEntry = {
@@ -115,6 +126,15 @@ export default function PreviewPane({
   const [showConsole, setShowConsole] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [selectMode, setSelectMode] = useState(false);
+  /**
+   * §T1-D3: the one domain this pane may touch. It is derived from the mounted
+   * project, never from anything the sandbox sends, so a `db.request` can only
+   * ever reach the preview rows of THIS project.
+   */
+  const dbTarget = useMemo<DbBridgeTarget>(
+    () => ({ apiBasePath: `/api/projects/${encodeURIComponent(projectId)}`, scope: 'preview' }),
+    [projectId],
+  );
   // Kept in a ref: `renderPreview` must not be re-created when the parent passes
   // a new arrow function, or the preview would rebuild on every render.
   const clearSelectionRef = useRef(onSelectionCleared);
@@ -158,6 +178,26 @@ export default function PreviewPane({
   useEffect(() => {
     if (mounted) renderPreview();
   }, [mounted, renderPreview, nonce]);
+
+  /**
+   * The parent half of `window.atomsDb` (§T1-D1): a request that already passed
+   * source + origin + Zod + token is relayed to the workspace data API and the
+   * outcome is posted back to the frame that asked. The reply carries the token
+   * and project id the frame checks, so a reply that arrives after a reload is
+   * ignored by the new frame instead of being acted on.
+   */
+  const answerDbRequest = useCallback(
+    async (request: DbRequest, token: string) => {
+      const frameWindow = iframeRef.current?.contentWindow ?? null;
+      const outcome = await runDbRequest(dbTarget, request);
+      if (!frameWindow) return;
+      frameWindow.postMessage(
+        dbResponse({ token, projectId, requestId: request.requestId, outcome }),
+        '*',
+      );
+    },
+    [dbTarget, projectId],
+  );
 
   const pushLog = useCallback((entry: Omit<LogEntry, 'id' | 'at'>) => {
     logIdRef.current += 1;
@@ -272,12 +312,20 @@ export default function PreviewPane({
       }
 
       setAccepted((count) => count + 1);
+
+      // A `db.request` is not a display event: it is a relay instruction. It is
+      // answered through `answerDbRequest`, never shown in the console panel.
+      if (result.message.type === 'db.request') {
+        void answerDbRequest(result.message, doc.token);
+        return;
+      }
+
       handleMessage(result.message);
     };
 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [doc, handleMessage, projectId]);
+  }, [answerDbRequest, doc, handleMessage, projectId]);
 
   const errorCount = logs.filter((entry) => entry.kind === 'error').length;
   const firstError = logs.find((entry) => entry.kind === 'error') ?? null;

@@ -111,3 +111,52 @@ describe('the public page mounts no workspace API', () => {
     }
   });
 });
+
+/**
+ * Tier 1 (T1-D1 / T1-D3 / T1-D6) — the `window.atomsDb` relay.
+ *
+ * The sandbox must keep no network path of its own (§T1-D1), each surface must
+ * reach exactly one data domain (§T1-D3), and the public surface must name
+ * nothing but the public data API (§T1-D6). All three are properties of the
+ * source, so they are frozen here next to the S15-06 freezes.
+ */
+const DB_RELAY = 'src/lib/preview/db-bridge.ts';
+const PREVIEW_PANE = 'src/components/workspace/PreviewPane.tsx';
+
+describe('the sandbox data channel stays a parent-side relay (T1-D1)', () => {
+  it("keeps connect-src 'none' and a sandbox attribute without same-origin", () => {
+    const srcdoc = source('src/lib/preview/srcdoc.ts');
+    expect(srcdoc).toContain("connect-src 'none'");
+    // The comment above the constant is allowed to explain what is omitted; the
+    // value itself must stay exactly the three allowances.
+    expect(srcdoc).toMatch(/export const PREVIEW_SANDBOX = 'allow-scripts allow-forms allow-modals';/);
+  });
+
+  it('the shared relay names no concrete endpoint — each surface passes its own base', () => {
+    const relay = source(DB_RELAY);
+    // A quoted endpoint literal is a code path; the prose in the header comment
+    // may name the surfaces it serves.
+    expect(relay).not.toMatch(/['"]\/api\/(projects|public)/);
+  });
+
+  it('the public view relays through the shared module instead of fetching itself', () => {
+    const view = source(PUBLIC_FILES.view);
+    expect(view).toContain('runDbRequest');
+    expect(view).toContain('dbResponse');
+    // The one data endpoint it may build is the public one (T1-D6), pinned to
+    // the public domain (T1-D3).
+    expect(view).toContain("scope: 'public'");
+    expect(view).toContain('/api/public/publications/');
+    expect(view).not.toContain('/api/projects');
+  });
+});
+
+describe('the two surfaces reach opposite data domains (T1-D3)', () => {
+  it('the preview pane pins scope=preview and the workspace data API', () => {
+    const pane = source(PREVIEW_PANE);
+    expect(pane).toContain('runDbRequest');
+    expect(pane).toContain("scope: 'preview'");
+    expect(pane).toContain('/api/projects/');
+    expect(pane).not.toContain('/api/public/publications/');
+  });
+});

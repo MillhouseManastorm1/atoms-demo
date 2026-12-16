@@ -1,0 +1,70 @@
+T1-04 DoD probe — window.atomsDb relay, real browser + real PostgreSQL
+Base URL:  http://127.0.0.1:3107
+Database:  postgresql://postgres@127.0.0.1:55435/atoms_t1_04
+Browser:   C:/Program Files/Google/Chrome/Application/chrome.exe
+Started:   2026-12-16T18:59:11.179Z
+
+=== 1. fixtures: one DB app, one plain app, both published ===
+PASS  workspace bootstraps — status=200
+PASS  DB-app project created — status=201 projectId=p_14fb0051-6447-4ae1-91c3-dcb491cf20bf body={"project":{"id":"p_14fb0051-6447-4ae1-91c3-dcb491cf20bf","title":"T1-04 DB relay","mode":"engineer","seedKey":null,"currentVersionId":"p_14fb0051-6447-4ae1-91c3-dcb491cf20bf__v1","currentVersionNumber":1,"createdAt":"2026-12-16T18:59:11.497Z","updatedAt":"2026-12-16T18:59:11.497Z"},"version":{"id":
+PASS  DB app files saved as a new version — status=200
+PASS  DB app published — slug=05FNqeaFc-x5XnGe
+PASS  plain-app project created — projectId=p_873cdaf9-8ac9-48df-b0a2-6648de7546d4
+PASS  plain app files saved — status=200
+PASS  plain app published — slug=ldoDqcGXgLrcKTXN
+
+workbench URL A: http://127.0.0.1:3107/?p=p_14fb0051-6447-4ae1-91c3-dcb491cf20bf
+public URL     A: http://127.0.0.1:3107/p/05FNqeaFc-x5XnGe
+public URL     B: http://127.0.0.1:3107/p/ldoDqcGXgLrcKTXN
+
+=== 2. launch a headless Chromium on its own profile ===
+PASS  chrome binary exists — C:/Program Files/Google/Chrome/Application/chrome.exe
+connected to Chrome/158.0.8127.108
+PASS  a page target is available — about:blank
+PASS  the probe holds the workspace session cookie — cookie=kFhdeO…
+PASS  the probe browser carries the same workspace session — {"success":true}
+
+=== 3. workbench preview: window.atomsDb → parent relay → PostgreSQL ===
+PASS  the sandbox app used window.atomsDb (not a fetch) — report.ok=true error=none
+PASS  create returned a stored record with an id — create={"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","done":false,"title":"db-app-1797447555507-8bkb6i"}
+PASS  the app sees { id, ...data } (wire shape of T1-02) — create={"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","done":false,"title":"db-app-1797447555507-8bkb6i"}
+PASS  update merged shallowly and returned done=true — update={"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","done":true,"title":"db-app-1797447555507-8bkb6i"}
+PASS  list returned the collection newest-first with both records — list=[{"id":"rec_b16491ed-21cd-4f02-9052-8e588a9f0d25","done":false,"title":"db-app-1797447555507-8bkb6i-delete"},{"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","done":true,"title":"db-app-1797447555507-8bkb6i"}]
+PASS  remove returned the deletion confirmation for the doomed id — remove={"id":"rec_b16491ed-21cd-4f02-9052-8e588a9f0d25","collection":"todos"}
+PASS  the final list holds only the kept record — listAfterRemove=[{"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","done":true,"title":"db-app-1797447555507-8bkb6i"}]
+PASS  a refused update came back with the server code, not a timeout — updateMissing=NOT_FOUND
+PASS  a write over the 16 KB ceiling was refused with a code, not a timeout — oversize=BAD_REQUEST
+PASS  the HOST page issued the workspace data calls (POST/PATCH/GET/DELETE) — methods=["DELETE","GET","PATCH","POST"] calls=8
+PASS  the preview surface never called the public data API — public calls=0
+PASS  the sandboxed frame issued no network request at all (connect-src 'none') — frame requests=[]
+PASS  the preview iframe still has no same-origin allowance and keeps the strict CSP (§T1-D1) — sandbox="allow-scripts allow-forms allow-modals" strictCsp=true
+
+=== 4. PostgreSQL truth: the preview rows are real ===
+PASS  exactly one preview row survived (the removed one is gone) — rows=[{"id":"rec_bd50a39f-e3c6-42c1-afb8-c829633b5b3c","data":{"done":true,"title":"db-app-1797447555507-8bkb6i"}}]
+PASS  the stored document carries the update (done=true) and the app stamp — data={"done":true,"title":"db-app-1797447555507-8bkb6i"}
+PASS  the removed record is really absent from PostgreSQL — titles=["db-app-1797447555507-8bkb6i"]
+PASS  the preview traffic wrote nothing into scope=public (§T1-D3) — public rows=0
+
+=== 5. public page: only the public data API, scope=public ===
+PASS  the published app used window.atomsDb — report.ok=true error=none
+PASS  the published app saw its own record and the shallow merge — update={"id":"rec_5b0d04ae-7e8e-41da-98dc-87ff9a73a4fd","done":true,"title":"db-app-1797447558202-in0kkb"} afterRemove=[{"id":"rec_5b0d04ae-7e8e-41da-98dc-87ff9a73a4fd","done":true,"title":"db-app-1797447558202-in0kkb"}]
+PASS  the public surface relays refusals with the server code too — updateMissing=NOT_FOUND oversize=BAD_REQUEST
+PASS  the public page named no workspace API at all (§T1-D6) — calls=["POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos","PATCH /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_5b0d04ae-7e8e-41da-98dc-87ff9a73a4fd","POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos","GET /api/public/publications/05FNqeaFc-x5XnGe/data/todos?limit=10","DELETE /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_5d211746-5872-4d59-a425-ccce78cf47c1","GET /api/public/publications/05FNqeaFc-x5XnGe/data/todos","PATCH /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_does_not_exist","POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos"]
+PASS  every /api/* request is the public data API of this slug — calls=["POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos","PATCH /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_5b0d04ae-7e8e-41da-98dc-87ff9a73a4fd","POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos","GET /api/public/publications/05FNqeaFc-x5XnGe/data/todos?limit=10","DELETE /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_5d211746-5872-4d59-a425-ccce78cf47c1","GET /api/public/publications/05FNqeaFc-x5XnGe/data/todos","PATCH /api/public/publications/05FNqeaFc-x5XnGe/data/todos/rec_does_not_exist","POST /api/public/publications/05FNqeaFc-x5XnGe/data/todos"]
+PASS  the public frame issued no network request of its own — frame requests=0
+PASS  the visitor writes landed in scope=public — rows=[{"scope":"public","data":{"done":true,"title":"db-app-1797447558202-in0kkb"}}]
+PASS  the author's preview row is byte-identical after the public visit (§T1-D3) — preview rows=[{"done":true,"title":"db-app-1797447555507-8bkb6i"}]
+
+=== 6. DoD: an app that never calls the DB makes zero /api/* requests ===
+PASS  the plain app renders in its frame
+PASS  first screen issued zero /api/* requests — calls=[]
+
+=== cleanup ===
+PASS  the probe browser was closed
+PASS  throwaway browser profile removed — E:/Hermes/profiles/backend-forge/cache/scratch/t1-04/chrome-profile
+
+=== SUMMARY ===
+checks passed: 40
+checks failed: 0
+RESULT: ALL PASS
+Finished: 2026-12-16T18:59:24.727Z
