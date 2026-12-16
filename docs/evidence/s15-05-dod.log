@@ -1,0 +1,234 @@
+S15-05 DoD evidence — Publish / Update / Unpublish over real HTTP against a real PostgreSQL
+Generated: 2026-12-16T06:37:36Z (UTC)
+Server:    next dev on http://127.0.0.1:3105 (DATABASE_URL=postgresql://postgres@127.0.0.1:55433/atoms_s15_05, MOCK_LLM=1)
+Database:  throwaway PostgreSQL 18.7 on 127.0.0.1:55433, database atoms_s15_05, freshly migrated and emptied before this run
+Command:   node probe.mjs   (script lives outside the repo at E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/probe.mjs)
+
+
+==============================================================================
+1. Workspace A (author)
+==============================================================================
+POST /api/bootstrap -> HTTP 200, seeded=true, projects=2
+workspaceId=w_e2c36e30-ce42-439b-bcaf-de0c6781f82d
+cookie: HttpOnly session token present (43 chars, value intentionally not printed)
+PASS  bootstrap minted a session cookie
+PASS  bootstrap returned 200
+PASS  workspace A has the crewboard seed project
+      {"id":"p_we2c36e30ce4_crewboard","title":"Crewboard 2026 — internal talk tracker","currentVersionNumber":3}
+
+GET /api/projects/<crewboard> -> HTTP 200, versions=[{"id":"p_we2c36e30ce4_crewboard__v1","number":1},{"id":"p_we2c36e30ce4_crewboard__v2","number":2},{"id":"p_we2c36e30ce4_crewboard__v3","number":3}]
+PASS  detail starts with publication: null (never published)
+      null
+PASS  seed project carries >= 2 versions to switch between
+      [{"id":"p_we2c36e30ce4_crewboard__v1","number":1},{"id":"p_we2c36e30ce4_crewboard__v2","number":2},{"id":"p_we2c36e30ce4_crewboard__v3","number":3}]
+
+==============================================================================
+2. Unpublish a project that was never published -> 404
+==============================================================================
+
+-> DELETE /api/projects/<crewboard>/publish (no publication yet)  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"This project has no publication to unpublish.","requestId":"6dd591d0-b9cf-4ead-86bd-7e08112b9803"}}
+PASS  unpublishing a never-published project is 404
+      {"status":404,"code":"NOT_FOUND"}
+
+==============================================================================
+3. Malformed bodies -> 400 (before any transaction)
+==============================================================================
+
+-> POST publish {"versionId":""}  HTTP 400
+   {"error":{"code":"BAD_REQUEST","message":"invalid request body","requestId":"03038915-7bdd-4a5b-a570-851b702796ed","details":{"formErrors":[],"fieldErrors":{"versionId":["String must contain at least 1 character(s)"]}}}}
+PASS  empty versionId -> 400 BAD_REQUEST
+      {"status":400,"code":"BAD_REQUEST"}
+
+-> POST publish {"versionId":123}  HTTP 400
+   {"error":{"code":"BAD_REQUEST","message":"invalid request body","requestId":"357e1b62-afd4-4422-9d13-728e396c3929","details":{"formErrors":[],"fieldErrors":{"versionId":["Expected string, received number"]}}}}
+PASS  non-string versionId -> 400 BAD_REQUEST
+      {"status":400,"code":"BAD_REQUEST"}
+
+-> POST publish body "not-json"  HTTP 400
+   {"error":{"code":"BAD_REQUEST","message":"invalid request body: not valid JSON","requestId":"29bdd746-dcdb-4509-8334-7846837bc290"}}
+PASS  unparsable body -> 400 BAD_REQUEST
+      {"status":400,"code":"BAD_REQUEST"}
+PASS  every error body carries X-Request-Id
+      29bdd746-dcdb-4509-8334-7846837bc290
+
+==============================================================================
+4. Well-formed but unknown versionId -> 404
+==============================================================================
+
+-> POST publish {"versionId":"p_does_not_exist__v9"}  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"Version p_does_not_exist__v9 not found in this project.","requestId":"3ab7e791-ba38-47e4-959f-8a9304960c76"}}
+PASS  unknown versionId -> 404 NOT_FOUND
+      {"status":404,"code":"NOT_FOUND"}
+
+==============================================================================
+5. First publish (no body -> current version)
+==============================================================================
+
+-> POST /api/projects/<crewboard>/publish  HTTP 200
+   {"publication":{"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v3","liveVersionNumber":3,"isActive":true,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:37.567Z","unpublishedAt":null}}
+PASS  first publish is 200
+      200
+PASS  slug is 16 base64url characters (randomBytes(12).toString("base64url"))
+      50aKKjX_2MbXBaGN
+PASS  liveVersionId = current version
+      {"live":"p_we2c36e30ce4_crewboard__v3","current":"p_we2c36e30ce4_crewboard__v3"}
+PASS  liveVersionNumber = v3
+      3
+PASS  isActive = true, unpublishedAt = null
+      {"isActive":true,"unpublishedAt":null}
+PASS  publishedAt / updatedAt are ISO timestamps
+      {"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:37.567Z"}
+PASS  response carries Cache-Control: no-store
+      no-store
+PASS  exactly one publications row, active, live = current version
+      50aKKjX_2MbXBaGN|true|p_we2c36e30ce4_crewboard__v3
+PASS  database enforces 16-char slug
+      50aKKjX_2MbXBaGN
+
+==============================================================================
+6. GET /api/projects/:id exposes publication
+==============================================================================
+
+-> GET /api/projects/<crewboard>  HTTP 200
+   publication = {"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v3","liveVersionNumber":3,"isActive":true,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:37.567Z","unpublishedAt":null}
+PASS  GET detail carries the publication object
+      {"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v3","liveVersionNumber":3,"isActive":true,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:37.567Z","unpublishedAt":null}
+PASS  publication has exactly the 7 contract keys
+      ["slug","liveVersionId","liveVersionNumber","isActive","publishedAt","updatedAt","unpublishedAt"]
+
+==============================================================================
+7. Update: republish an OLD version -> slug reused, pointer switched
+==============================================================================
+
+-> POST publish {"versionId":"<v1>"}  HTTP 200
+   {"publication":{"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v1","liveVersionNumber":1,"isActive":true,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:37.921Z","unpublishedAt":null}}
+PASS  update publish is 200
+      200
+PASS  slug is reused verbatim
+      {"before":"50aKKjX_2MbXBaGN","after":"50aKKjX_2MbXBaGN"}
+PASS  liveVersionId switched to v1
+      p_we2c36e30ce4_crewboard__v1
+PASS  liveVersionNumber switched to v1
+      1
+PASS  publishedAt kept its first value (not "last touched")
+      {"first":"2026-12-16T06:37:37.567Z","now":"2026-12-16T06:37:37.567Z"}
+PASS  still exactly one row (upsert on project_id, not a second insert)
+      1
+
+==============================================================================
+8. Second workspace (visitor) — cross-workspace isolation
+==============================================================================
+POST /api/bootstrap (workspace B) -> HTTP 200, workspaceId=w_707f1e8c-b820-4c3e-bae6-db51f8b603a9
+PASS  workspace B is a different workspace
+      {"a":"w_e2c36e30-ce42-439b-bcaf-de0c6781f82d","b":"w_707f1e8c-b820-4c3e-bae6-db51f8b603a9"}
+
+-> workspace B: GET /api/projects/<A crewboard>  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"Project not found in this workspace.","requestId":"899f4dea-c720-48c6-9928-66132fd175dd"}}
+PASS  cross-workspace GET -> 404
+      404
+
+-> workspace B: POST /api/projects/<A crewboard>/publish  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"Project not found in this workspace.","requestId":"f6252f68-6efd-40cc-9c0b-b9c31e8cb730"}}
+PASS  cross-workspace publish -> 404
+      {"status":404,"code":"NOT_FOUND"}
+
+-> workspace B: DELETE /api/projects/<A crewboard>/publish  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"Project not found in this workspace.","requestId":"6ec18b8d-0205-4c78-8da7-066257424b01"}}
+PASS  cross-workspace unpublish -> 404
+      {"status":404,"code":"NOT_FOUND"}
+PASS  the cross-workspace attempts changed nothing (workspace A publication still active, same slug)
+      50aKKjX_2MbXBaGN|true
+
+==============================================================================
+9. Another project's versionId -> 404 (no existence leak)
+==============================================================================
+
+-> POST publish {"versionId":"<workspace B v1>"}  HTTP 404
+   {"error":{"code":"NOT_FOUND","message":"Version p_w707f1e8cb82_crewboard__v1 not found in this project.","requestId":"dbeb47ec-101f-4b3c-8be1-a3ad2643d60e"}}
+PASS  another project's versionId -> 404 NOT_FOUND
+      {"status":404,"code":"NOT_FOUND"}
+PASS  live pointer unchanged by the rejected call
+      p_we2c36e30ce4_crewboard__v1
+
+==============================================================================
+10. Deep unpublish (soft delete keeps the slug)
+==============================================================================
+
+-> DELETE /api/projects/<crewboard>/publish  HTTP 200
+   {"publication":{"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v1","liveVersionNumber":1,"isActive":false,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:38.795Z","unpublishedAt":"2026-12-16T06:37:38.795Z"}}
+PASS  unpublish is 200
+      200
+PASS  isActive = false
+      false
+PASS  unpublishedAt is stamped
+      2026-12-16T06:37:38.795Z
+PASS  slug unchanged by unpublish
+      50aKKjX_2MbXBaGN
+PASS  row still exists, is_active=false, unpublished_at set (soft delete)
+      50aKKjX_2MbXBaGN|false|true
+PASS  no row was deleted
+      1
+PASS  GET detail still reports the soft-unpublished row (isActive false)
+      {"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v1","liveVersionNumber":1,"isActive":false,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:38.795Z","unpublishedAt":"2026-12-16T06:37:38.795Z"}
+
+==============================================================================
+11. DoD #3 — republish after unpublish reuses the SAME slug
+==============================================================================
+
+-> POST /api/projects/<crewboard>/publish (after unpublish)  HTTP 200
+   {"publication":{"slug":"50aKKjX_2MbXBaGN","liveVersionId":"p_we2c36e30ce4_crewboard__v3","liveVersionNumber":3,"isActive":true,"publishedAt":"2026-12-16T06:37:37.567Z","updatedAt":"2026-12-16T06:37:39.164Z","unpublishedAt":null}}
+PASS  republish is 200
+      200
+PASS  SAME slug as the first publish
+      {"first":"50aKKjX_2MbXBaGN","republish":"50aKKjX_2MbXBaGN"}
+PASS  isActive back to true
+      true
+PASS  unpublishedAt cleared
+      null
+PASS  live pointer back on the current version (v3)
+      3
+PASS  database agrees: one row, active, same slug
+      50aKKjX_2MbXBaGN|true|true
+PASS  publishedAt still the original first-publication time
+      {"first":"2026-12-16T06:37:37.567Z","now":"2026-12-16T06:37:37.567Z"}
+
+==============================================================================
+12. FOREIGN KEY is the second line of defence (direct SQL)
+==============================================================================
+ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+DETAIL:  Key (project_id, live_version_id)=(p_we2c36e30ce4_crewboard, p_w707f1e8cb82_crewboard__v1) is not present in table "versions".
+ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+DETAIL:  Key (project_id, live_version_id)=(p_we2c36e30ce4_crewboard, p_w707f1e8cb82_crewboard__v1) is not present in table "versions".
+Command failed: C:/Users/PC/.pg0/installation/18.7.0/bin/psql.exe -p 55433 -U postgres -h 127.0.0.1 -d atoms_s15_05 -tAc UPDATE publications SET live_version_id = 'p_w707f1e8cb82_crewboard__v1' WHERE project_id = 'p_we2c36e30ce4_crewboard'
+ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+PASS  PG rejects a cross-project live_version_id even when the app is bypassed (23503)
+      ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+PASS  live pointer survived the rejected UPDATE
+      p_we2c36e30ce4_crewboard__v3
+
+==============================================================================
+13. FOR UPDATE row lock — concurrent publishes of one project
+==============================================================================
+6 concurrent POST /publish -> statuses [200,200,200,200,200,200]
+PASS  every concurrent publish succeeded (they queued on the row lock, no 500/409)
+      [200,200,200,200,200,200]
+PASS  still exactly one publications row after the burst
+      1
+PASS  the surviving slug is still the original one
+      50aKKjX_2MbXBaGN
+PASS  final live pointer is one of the versions that was published
+      p_we2c36e30ce4_crewboard__v3
+
+==============================================================================
+14. Slug uniqueness in the table (all workspaces share the namespace)
+==============================================================================
+1 publications, 1 distinct slugs
+PASS  no two publications share a slug
+      50aKKjX_2MbXBaGN
+
+==============================================================================
+RESULT
+==============================================================================
+56/56 checks passed, 0 failed
+RESULT: ALL PASS

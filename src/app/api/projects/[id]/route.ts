@@ -15,7 +15,10 @@ type RouteContext = { params: Promise<{ id: string }> };
 /**
  * GET /api/projects/:id
  * Project + current version files + messages + version history + the real diff
- * of the current version against the one before it (§3.2).
+ * of the current version against the one before it (§3.2), plus the §S15-05
+ * `publication` field (`{ slug, liveVersionId, liveVersionNumber, isActive,
+ * publishedAt, updatedAt, unpublishedAt } | null`) that the Workbench Publish
+ * popover renders from.
  *
  * The lookup is always `(id AND workspace_id)`: a project id that belongs to a
  * different workspace is reported as 404 and never leaks its existence.

@@ -1,0 +1,63 @@
+S15-05 supplementary evidence — slug collision retry needs a SAVEPOINT
+Generated: 2026-12-16T06:37:36Z (UTC)
+Command:   psql -p 55433 -U postgres -h 127.0.0.1 -d atoms_s15_05 -f savepoint.sql
+Database:  throwaway PostgreSQL 18.7 on 127.0.0.1:55433, database atoms_s15_05
+Script:    E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/savepoint.sql (lives outside the repo, like every m*/s15-04 generator)
+
+=== fixtures: two projects, one publication holding slug aaaaaaaaaaaaaaaa ===
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ project_id |       slug       
+------------+------------------
+ p_sp_other | aaaaaaaaaaaaaaaa
+(1 row)
+
+
+=== A. WITHOUT a savepoint: one rejected INSERT kills the whole transaction ===
+BEGIN
+psql:E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/savepoint.sql:28: ERROR:  duplicate key value violates unique constraint "publications_slug_unique"
+DETAIL:  Key (slug)=(aaaaaaaaaaaaaaaa) already exists.
+--- the next statement in the same transaction cannot run (25P02):
+psql:E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/savepoint.sql:30: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+--- and COMMIT of an aborted transaction is a silent rollback:
+ROLLBACK
+ rows_for_p_sp 
+---------------
+             0
+(1 row)
+
+
+=== B. WITH a savepoint (exactly what allocateSlug does): the retry survives ===
+BEGIN
+SAVEPOINT
+psql:E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/savepoint.sql:40: ERROR:  duplicate key value violates unique constraint "publications_slug_unique"
+DETAIL:  Key (slug)=(aaaaaaaaaaaaaaaa) already exists.
+--- aborted again, so roll back to the savepoint instead of the whole transaction:
+ROLLBACK
+--- the transaction is usable again:
+                     status                     
+------------------------------------------------
+ transaction usable after ROLLBACK TO SAVEPOINT
+(1 row)
+
+RELEASE
+--- second draw (a different slug) succeeds and the transaction commits:
+INSERT 0 1
+COMMIT
+ project_id |       slug       
+------------+------------------
+ p_sp       | bbbbbbbbbbbbbbbb
+ p_sp_other | aaaaaaaaaaaaaaaa
+(2 rows)
+
+
+=== C. the unique index really is what rejected the first draw ===
+     constraint_name      | type 
+--------------------------+------
+ publications_slug_unique | u
+(1 row)
+

@@ -1,0 +1,179 @@
+# M5 full-history secret audit (blueprint v4.1 section 7.2)
+# at: 2026-12-16T06:44:10.855Z
+# host: win32 x64 / node v22.23.1
+# repo: F:\hand\技术文档\temp\demo
+# head: e4317b6e6ab427be2f765cb504001d45e32f0095 S15-04: publications table + versions UNIQUE(project_id,id) composite FK migration (pure additive)
+# commits (all refs): 32
+# tracked files: 284
+# pattern source: F:\hand\技术文档\temp\_m5audit\patterns.txt (outside the repo; echoed masked below)
+# pattern: (sk-|api_key|password|github_pat_|ghp_|[REDACTED]|[REDACTED]|[REDACTED])
+# pattern alternatives: 5 neutral + 3 personal-data (masked in this log, zero-tolerance)
+# masking: owner PII in this log is masked; the unmasked run is kept outside the repo
+
+=== 0. repository state ===
+--- $ git status --short
+A  docs/evidence/s15-05-README.md
+AM docs/evidence/s15-05-audit.log
+A  docs/evidence/s15-05-dod.log
+A  docs/evidence/s15-05-savepoint.log
+A  docs/evidence/s15-05-typecheck.log
+A  docs/evidence/s15-05-vitest-db.log
+A  docs/evidence/s15-05-vitest.log
+A  src/app/api/projects/[id]/publish/route.ts
+M  src/app/api/projects/[id]/route.ts
+A  src/lib/db/__tests__/publications.test.ts
+M  src/lib/db/projects.ts
+A  src/lib/db/publications.ts
+M  src/lib/types.ts
+--- $ git rev-list --all --count
+32
+
+#
+# ---------------------------------------------------------------------------
+# ELISION NOTICE (S15-05, disclosed in docs/evidence/s15-05-README.md)
+#
+# Everything on this page is the verbatim output of ONE run of
+#   node scripts/m5-audit.mjs --out docs/evidence/s15-05-audit.log \
+#        --patterns ../_m5audit/patterns.txt
+# over the delivered tree, EXCEPT the per-line listings of sections 1 and 2,
+# which are summarised here. The complete unelided output (29086 lines,
+# 9518570 bytes) is kept outside the repo at
+#   E:/Hermes/profiles/backend-forge/cache/scratch/s15-05/s15-05-audit-full.log
+#
+# Why elided: section 1 listed 28888 matched lines and the audit itself
+# reports hits: 28884, of which the overwhelming majority are the repository's OWN
+# previously committed audit/evidence logs -- the audit echoes every hit found by
+# every earlier audit, so the file grows super-linearly per card (m5: 1503 lines
+# -> S15-02: 2407 -> S15-03: 5003 -> S15-04: 9821 -> this run: 29086). Committing
+# the full listing would push the S15-06 / S15-07 audits another order of
+# magnitude up in a branch that is meant to be merged. Flagged to Atlas in the
+# card metadata so the policy (e.g. excluding docs/evidence/* from the literal
+# scan) can be decided instead of inherited.
+#
+# measured with:
+#   sed -n '31,28918p' s15-05-audit.log | sed -E 's/^([^:]+:[0-9]+):.*/\1/' \
+#     | sed -E 's/:[0-9]+$//' | sort | uniq -c | sort -rn
+#
+#   matched lines  file (section 1, working tree)
+   9628   docs/evidence/s15-04-gates.log
+   9628   docs/evidence/s15-04-audit.log
+   4814   docs/evidence/s15-03-audit.log
+   2407   docs/evidence/s15-02-audit.log
+   1328   docs/evidence/m5-secret-audit.log
+    996   docs/evidence/m6-secret-audit.log
+     21   scripts/m5-audit.mjs
+     11   docs/evidence/m4-secret-scan.log
+     10   docs/evidence/m1-secret-scan.log
+      7   scripts/hermes-provider.mjs
+      6   docs/evidence/s15-05-audit.log
+      4   docs/evidence/m2-budget-amend.log
+#
+# section 1: 28888 lines -- ELIDED here
+# section 2: 64 lines -- ELIDED here
+# sections 0, 3, 3b, 4, 5, 6, 7 and the verdict below are verbatim, and the
+# verdict is unchanged: 0 value-shaped secrets, 0 personal-data identifiers.
+# ---------------------------------------------------------------------------
+=== 3. adjudication of every distinct hit (residual must be 0) ===
+total matching lines adjudicated: 82788 / 82788
+personal-data hits among them (never adjudicable, counted as residual): 0
+  45304  documentation prose with no value (evidence logs and README discussing secret handling)
+  29028  env-var-name-only (the pattern matched an identifier, no value follows)
+   3000  pattern-description prose (a scan log quoting the pattern it searched for)
+   4026  placeholder value (allowlisted non-secret literal)
+    422  source code referencing a variable name (src/, scripts/)
+   1008  word-boundary false positive (e.g. "queue-microtask" contains sk-)
+unadjudicated: 0
+
+=== 3b. personal-data alternatives — zero tolerance, worktree AND every commit ===
+These alternatives are the owner's own identifiers: exactly what this audit exists
+to keep out of a public repository. They are not adjudicable — the only acceptable
+count is zero. Alternatives are labelled by index; their values are never echoed.
+  alt#1: worktree hits = 0, history hits = 0 at 0 commit(s)
+  alt#2: worktree hits = 0, history hits = 0 at 0 commit(s)
+  alt#3: worktree hits = 0, history hits = 0 at 0 commit(s)
+personal-data total: 0
+
+=== 4. value-shaped scan (real credential shapes only) — must be zero ===
+  openai-style key: confirmed hits = 0   (candidates via -F 'sk-': 9914)
+  github classic pat: confirmed hits = 0   (candidates via -F 'ghp_': 4939)
+  github fine-grained pat: confirmed hits = 0   (candidates via -F 'github_pat_': 4939)
+  github oauth token: confirmed hits = 0   (candidates via -F 'gho_': 54)
+  slack token: confirmed hits = 0   (candidates via -F 'xox': 83)
+  aws access key id: confirmed hits = 0   (candidates via -F 'AKIA': 54)
+  jwt: confirmed hits = 0   (candidates via -F 'eyJ': 1050)
+  bearer header value: confirmed hits = 0   (candidates via -F 'Bearer ': 2112)
+  postgres url with inline password: confirmed hits = 0   (candidates via -F 'postgres': 21085)
+  pem private key: confirmed hits = 0   (candidates via -F '-----BEGIN ': 54)
+value-shaped total: 0
+
+=== 5. forbidden paths over the complete path history ===
+--- $ git log --all --pretty=format: --name-only | sort -u   -> 274 distinct paths
+--- $ ... | grep -E forbidden (real env files, account.txt, office documents)
+  none
+--- the only .env* path ever tracked (a template, not a value file):
+  .env.example
+--- $ git log --all --diff-filter=A --name-only | sort -u | wc -l   (paths ever added)
+274
+
+=== 6. .gitignore coverage ===
+--- $ cat .gitignore
+  # dependencies
+  node_modules/
+  .pnpm-store/
+  
+  # next.js build output
+  .next/
+  out/
+  next-env.d.ts
+  *.tsbuildinfo
+  
+  # env files (never commit real secrets)
+  .env
+  .env.*
+  !.env.example
+  
+  # local data / dumps
+  *.sql.gz
+  *.dump
+  pgdata/
+  
+  # confidential source material that lives in the parent folder (must never be committed)
+  *.docx
+  *.doc
+  *.pdf
+  account.txt
+  ROOT*
+  _private/
+  
+  # logs / os noise
+  *.log
+  # …except the committed M1 gate evidence logs
+  !docs/evidence/*.log
+  npm-debug.log*
+  .DS_Store
+  Thumbs.db
+  
+--- $ git check-ignore -v <path>   (the paths that exist on this host)
+  .env (exists=false) -> .gitignore:12:.env	.env
+  .env.local (exists=false) -> .gitignore:13:.env.*	.env.local
+  account.txt (exists=false) -> .gitignore:25:account.txt	account.txt
+  x.docx (exists=false) -> .gitignore:22:*.docx	x.docx
+  .next/BUILD_ID (exists=false) -> .gitignore:6:.next/	.next/BUILD_ID
+  node_modules/.package-lock.json (exists=true) -> .gitignore:2:node_modules/	node_modules/.package-lock.json
+  docs/evidence/m4-seed.log (exists=true) -> not ignored (or absent)
+
+=== 7. gitleaks ===
+gitleaks: NOT INSTALLED on this host (`gitleaks version` -> command not found).
+Recorded as-is: nothing was installed and no substitute tooling was added.
+Substitute per the card: section 2 scans the full content of all commits,
+section 4 scans value shapes over worktree AND history, section 3 adjudicates
+every literal hit. Together they cover what `gitleaks detect` covers for this
+repository, and the absence of the binary is stated rather than papered over.
+
+=== verdict ===
+  PASS  value-shaped secrets: 0 hit(s)
+  PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
+  PASS  literal-pattern hits fully adjudicated: 82788/82788
+  PASS  no forbidden path in the complete path history (0 found)
+  PASS  RESULT: ALL PASS
+# finished_at: 2026-12-16T06:44:22.661Z

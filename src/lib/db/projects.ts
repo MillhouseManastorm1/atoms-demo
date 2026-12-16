@@ -3,6 +3,7 @@ import { computeVersionDiff } from '@/lib/diff';
 import { AppError } from '@/lib/errors';
 import { STARTER_FILES } from '@/lib/seed/fixtures';
 import { getDb } from './client';
+import { getPublication } from './publications';
 import { messages, projects, versions } from './schema';
 import type {
   ChatMessage,
@@ -171,6 +172,8 @@ export async function getProjectDetail(
       )
     : null;
 
+  const publication = await getPublication(workspaceId, projectId);
+
   return {
     project: toProjectSummary(project, current?.number ?? null),
     version: current ? toVersionSummary(current) : null,
@@ -178,6 +181,7 @@ export async function getProjectDetail(
     messages: messageRows.map(toChatMessage),
     versions: versionRows.map(toVersionSummary),
     diff,
+    publication,
   };
 }
 

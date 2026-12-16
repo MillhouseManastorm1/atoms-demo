@@ -60,6 +60,30 @@ export type VersionDiff = {
   deletions: number;
 };
 
+/**
+ * Stage 1.5 §S15-05 — the publish side of a project (blueprint §3.2, plan A2).
+ *
+ * `null` means "this project has no publication row yet". A soft-unpublished
+ * publication is still reported, with `isActive: false` and `unpublishedAt` set,
+ * so the workspace can offer "publish again" for the same slug.
+ */
+export type PublicationSummary = {
+  /** 16-char URL-safe public key: `randomBytes(12).toString('base64url')`. */
+  slug: string;
+  liveVersionId: string;
+  liveVersionNumber: number;
+  isActive: boolean;
+  /** First publication of this project — not touched by later updates. */
+  publishedAt: string;
+  updatedAt: string;
+  unpublishedAt: string | null;
+};
+
+/** `POST` / `DELETE /api/projects/:id/publish` body. */
+export type PublishResponse = {
+  publication: PublicationSummary;
+};
+
 export type ProjectDetail = {
   project: ProjectSummary;
   version: VersionSummary | null;
@@ -69,6 +93,8 @@ export type ProjectDetail = {
   versions: VersionSummary[];
   /** Current version vs the version number immediately before it. */
   diff: VersionDiff | null;
+  /** Live publication, or null when the project was never published (§S15-05). */
+  publication: PublicationSummary | null;
 };
 
 export type BootstrapResponse = {
