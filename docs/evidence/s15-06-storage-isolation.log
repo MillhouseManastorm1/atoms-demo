@@ -1,0 +1,72 @@
+# S15-06 — public storage isolation, proven by grep over the shipped tree
+# at:   2026-12-16T07:24:28Z
+# repo: /f/hand/技术文档/temp/demo
+# head: 0669061 (feat/phase2-publish-memory)
+
+=== 1. every occurrence of the author preview prefix in SHIPPED src/ (tests excluded) ===
+src/components/workspace/PreviewPane.tsx:45:const STORAGE_PREFIX = 'atoms_preview_storage:';
+src/lib/preview/bridge.ts:15:  /** `atoms_preview_storage:<projectId>` values restored by the parent. */
+
+=== 2. occurrences inside each public file (shipped files must be 0; the two
+===    test files carry the literal on purpose, as the negative assertion) ===
+  src/app/p/[slug]/page.tsx                            -> 0
+  src/components/public/PublicAppView.tsx              -> 0
+  src/lib/public/storage.ts                            -> 0
+  src/lib/public/__tests__/storage.test.ts             -> 2
+  src/lib/public/__tests__/public-source-freeze.test.ts -> 2
+
+=== 3. where the public namespace is defined and used ===
+src/components/public/PublicAppView.tsx:27: * `atoms_public_storage:<slug>` through `@/lib/public/storage`, which can only
+src/lib/public/storage.ts:9: * `atoms_public_storage:<slug>` and **never** under the author's workspace
+src/lib/public/storage.ts:17: *      It builds `atoms_public_storage:` + a slug that already passed
+src/lib/public/storage.ts:29:export const PUBLIC_STORAGE_PREFIX = 'atoms_public_storage:';
+src/lib/public/storage.ts:51:  return `${PUBLIC_STORAGE_PREFIX}${slug}`;
+src/lib/public/__tests__/storage.test.ts:5:  PUBLIC_STORAGE_PREFIX,
+src/lib/public/__tests__/storage.test.ts:87:  it('builds atoms_public_storage:<slug> and nothing else', () => {
+src/lib/public/__tests__/storage.test.ts:88:    expect(publicStorageKey(SLUG_A)).toBe(`atoms_public_storage:${SLUG_A}`);
+src/lib/public/__tests__/storage.test.ts:89:    expect(publicStorageKey(SLUG_A).startsWith(PUBLIC_STORAGE_PREFIX)).toBe(true);
+src/lib/public/__tests__/storage.test.ts:102:    expect(storage.reads).toEqual([`${PUBLIC_STORAGE_PREFIX}${SLUG_A}`]);
+src/lib/public/__tests__/storage.test.ts:109:    expect(storage.writes).toEqual([`${PUBLIC_STORAGE_PREFIX}${SLUG_B}`]);
+src/lib/public/__tests__/storage.test.ts:122:      expect(key.startsWith(PUBLIC_STORAGE_PREFIX)).toBe(true);
+src/lib/public/__tests__/storage.test.ts:124:      expect(PUBLIC_SLUG_RE.test(key.slice(PUBLIC_STORAGE_PREFIX.length))).toBe(true);
+src/lib/public/__tests__/storage.test.ts:144:    const before = storage.map.get(`${PUBLIC_STORAGE_PREFIX}${SLUG_B}`);
+src/lib/public/__tests__/storage.test.ts:148:    expect(storage.map.get(`${PUBLIC_STORAGE_PREFIX}${SLUG_A}`)).toBe(JSON.stringify(seedOf({ k: 'a' })));
+src/lib/public/__tests__/storage.test.ts:149:    expect(storage.map.get(`${PUBLIC_STORAGE_PREFIX}${SLUG_B}`)).not.toBe(before);
+src/lib/public/__tests__/storage.test.ts:162:      const storage = recordingStorage({ [`${PUBLIC_STORAGE_PREFIX}${SLUG_A}`]: raw });
+src/lib/public/__tests__/storage.test.ts:169:      [`${PUBLIC_STORAGE_PREFIX}${SLUG_A}`]: JSON.stringify({
+
+=== 4. the single key builder the public page can reach ===
+src/lib/public/storage.ts:16: *   1. `publicStorageKey()` is the ONLY place a storage key is ever assembled.
+src/lib/public/storage.ts:47:export function publicStorageKey(slug: string): string {
+src/lib/public/storage.ts:74:  const key = publicStorageKey(slug);
+src/lib/public/storage.ts:100:  const key = publicStorageKey(slug);
+src/lib/public/__tests__/storage.test.ts:8:  publicStorageKey,
+src/lib/public/__tests__/storage.test.ts:86:describe('publicStorageKey', () => {
+src/lib/public/__tests__/storage.test.ts:88:    expect(publicStorageKey(SLUG_A)).toBe(`atoms_public_storage:${SLUG_A}`);
+src/lib/public/__tests__/storage.test.ts:89:    expect(publicStorageKey(SLUG_A).startsWith(PUBLIC_STORAGE_PREFIX)).toBe(true);
+src/lib/public/__tests__/storage.test.ts:93:    expect(() => publicStorageKey('not-a-slug')).toThrow(/malformed slug/);
+src/lib/public/__tests__/storage.test.ts:94:    expect(() => publicStorageKey(`${AUTHOR_PREVIEW_PREFIX}${SLUG_A}`)).toThrow(/malformed slug/);
+
+=== 5. raw localStorage access in the public tree (must be 0: all through the module) ===
+src/components/public/PublicAppView.tsx:55:      storageSeed: readPublicStorageSeed(window.localStorage, slug),
+src/components/public/PublicAppView.tsx:78:          window.localStorage,
+src/components/public/PublicAppView.tsx:80:          applyStorageMessage(readPublicStorageSeed(window.localStorage, slug), result.message),
+src/lib/public/storage.ts:54:/** Minimal structural storage surface: `window.localStorage` satisfies it. */
+src/lib/public/storage.ts:119:  const bucket = message.kind === 'localStorage' ? next.local : next.session;
+src/lib/public/__tests__/public-source-freeze.test.ts:73:    expect(view).not.toContain('window.localStorage.setItem');
+src/lib/public/__tests__/public-source-freeze.test.ts:74:    expect(view).not.toContain('window.localStorage.getItem');
+src/lib/public/__tests__/storage.test.ts:17: * The point of these tests is not that `localStorage` works; it is that the
+src/lib/public/__tests__/storage.test.ts:195:    const set = applyStorageMessage(base, { type: 'storage', token: 't', kind: 'localStorage', op: 'set', key: 'b', value: '2' });
+src/lib/public/__tests__/storage.test.ts:199:    const removed = applyStorageMessage(set, { type: 'storage', token: 't', kind: 'localStorage', op: 'remove', key: 'a' });
+
+=== 6. the public view's storage imports ===
+10:} from '@/lib/public/storage';
+27: * `atoms_public_storage:<slug>` through `@/lib/public/storage`, which can only
+
+=== 7. the workspace preview keeps its own bucket, untouched by S15-06 ===
+45:const STORAGE_PREFIX = 'atoms_preview_storage:';
+
+RESULT: the preview namespace appears only in the workspace preview (and in the
+two test files that assert its absence); no shipped file under the public route
+spells it, and the public tree reaches localStorage only through
+publicStorageKey(), which can only build atoms_public_storage:<slug>.

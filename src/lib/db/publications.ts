@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { AppError } from '@/lib/errors';
+import { isPublicSlug } from '@/lib/public/storage';
 import type { PublicationSummary } from '@/lib/types';
 import { getDb } from './client';
 import { projects, publications, versions } from './schema';
@@ -147,6 +148,71 @@ export async function getPublication(
     .limit(1);
   const row = rows[0];
   return row ? toPublicationSummary(row.publication, row.liveNumber) : null;
+}
+
+/**
+ * Everything `/p/[slug]` needs to render one published app, or `null` when the
+ * slug names no active publication.
+ *
+ * This is the ONLY database read the public route performs, and its shape is part
+ * of the §S15-06 contract:
+ *
+ *   - `is_active = true` is in the WHERE clause, so an unpublished (soft-deleted)
+ *     publication is indistinguishable from one that never existed — both 404;
+ *   - the files come from the JOINed `versions` row that `live_version_id` points
+ *     at. The project's `current_version_id` is never selected, so a draft saved
+ *     after the publish cannot leak onto the public page through this query even
+ *     by mistake;
+ *   - no workspace, message, run or project row is read: nothing here can carry
+ *     the author's conversation, token or draft to a visitor.
+ *
+ * A malformed slug short-circuits to `null` instead of reaching PostgreSQL.
+ */
+export type PublicPageSnapshot = {
+  slug: string;
+  /** Mirrored on the publication at publish time — no workspace-scoped read. */
+  title: string;
+  liveVersionId: string;
+  versionNumber: number;
+  files: Record<string, string>;
+  publishedAt: string;
+  updatedAt: string;
+};
+
+export async function getPublicPageSnapshot(slug: string): Promise<PublicPageSnapshot | null> {
+  if (!isPublicSlug(slug)) return null;
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      slug: publications.slug,
+      title: publications.title,
+      liveVersionId: publications.liveVersionId,
+      publishedAt: publications.publishedAt,
+      updatedAt: publications.updatedAt,
+      number: versions.number,
+      files: versions.filesJson,
+    })
+    .from(publications)
+    .innerJoin(
+      versions,
+      and(eq(versions.id, publications.liveVersionId), eq(versions.projectId, publications.projectId)),
+    )
+    .where(and(eq(publications.slug, slug), eq(publications.isActive, true)))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) return null;
+
+  return {
+    slug: row.slug,
+    title: row.title,
+    liveVersionId: row.liveVersionId,
+    versionNumber: row.number,
+    files: row.files,
+    publishedAt: iso(row.publishedAt),
+    updatedAt: iso(row.updatedAt),
+  };
 }
 
 export type PublishInput = {

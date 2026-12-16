@@ -1,0 +1,54 @@
+S15-06 database truth — draft pointer vs live pointer vs the public query
+Base URL: http://127.0.0.1:3106
+Started:  2026-12-16T07:22:59.855Z
+
+workspace: w_5e77ff64-04a0-4429-a1af-18da513da41b
+project:   p_w5e77ff6404a_crewboard
+
+PASS  published — slug=d8acg1xGIJ0r8pJS
+--- after publish: both pointers agree
+{
+ "project_id": "p_w5e77ff6404a_crewboard",
+ "draft_pointer": "p_w5e77ff6404a_crewboard__v3",
+ "draft_number": 3,
+ "live_pointer": "p_w5e77ff6404a_crewboard__v3",
+ "live_number": 3,
+ "slug": "d8acg1xGIJ0r8pJS",
+ "is_active": true
+}
+PASS  live pointer equals the draft pointer right after publishing — live=3 draft=3
+
+PASS  draft saved — versionNumber=4
+
+--- after saving a draft: the pointers diverge
+{
+ "project_id": "p_w5e77ff6404a_crewboard",
+ "draft_pointer": "p_w5e77ff6404a_crewboard__v4",
+ "draft_number": 4,
+ "live_pointer": "p_w5e77ff6404a_crewboard__v3",
+ "live_number": 3,
+ "slug": "d8acg1xGIJ0r8pJS",
+ "is_active": true
+}
+PASS  the draft pointer moved to a new version — draft v4
+PASS  the live pointer did NOT move — live v3
+
+--- the exact read `/p/[slug]` performs (no projects.current_version_id)
+SELECT ... FROM publications JOIN versions ON (versions.id = live_version_id AND versions.project_id = publications.project_id)
+ WHERE publications.slug = 'd8acg1xGIJ0r8pJS' AND publications.is_active = true
+{
+ "slug": "d8acg1xGIJ0r8pJS",
+ "title": "Crewboard 2026 — internal talk tracker",
+ "live_version_id": "p_w5e77ff6404a_crewboard__v3",
+ "live_number": 3,
+ "draft_number": 4,
+ "live_payload_has_draft_marker": false,
+ "draft_payload_has_marker": true
+}
+PASS  the public read returns the LIVE version — live v3
+PASS  the draft really does contain the marker — draft files_json has the marker
+PASS  the live payload does NOT contain the marker — live files_json is clean
+
+=== SUMMARY ===
+checks failed: 0
+RESULT: ALL PASS

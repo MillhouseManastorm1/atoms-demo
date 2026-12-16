@@ -1,0 +1,64 @@
+S15-06 browser probe — the public page in Chromium over CDP
+Base URL: http://127.0.0.1:3106
+Browser:  C:/Program Files/Google/Chrome/Application/chrome.exe
+Started:  2026-12-16T07:19:45.831Z
+
+=== 1. fixtures: publish two apps from the same source files ===
+PASS  POST /api/bootstrap -> 200 — status=200
+PASS  crewboard files loaded
+PASS  project A published — slugA=SniGgoeC-Dr7kVnf
+PASS  project B carries an identical copy of A files — status=200
+PASS  project B published with its own slug — slugB=yEPexvhj0DlLxY8n
+URL A: http://127.0.0.1:3106/p/SniGgoeC-Dr7kVnf
+URL B: http://127.0.0.1:3106/p/yEPexvhj0DlLxY8n
+
+=== 2. launch a headless Chromium on its own profile ===
+PASS  chrome binary exists — C:/Program Files/Google/Chrome/Application/chrome.exe
+connected to Chrome/158.0.8127.108
+PASS  a page target is available — about:blank
+=== 3. /p/slugA: sandbox, CSP, opaque origin, no workspace API ===
+PASS  the published app really runs inside the frame — status=Rehearsed talks=5
+PASS  frame origin is opaque ("null") — window.origin=null
+PASS  the iframe is present
+PASS  sandbox has no same-origin allowance — sandbox="allow-scripts allow-forms allow-modals"
+PASS  sandbox still allows scripts — sandbox="allow-scripts allow-forms allow-modals"
+PASS  srcDoc carries the strict CSP (default-src 'none', connect-src 'none') — srcdoc bytes=18870 strict=true
+PASS  40px top bar shows the title and the live version badge — badge="v3"
+PASS  no /api/* request from the host page — host requests=8
+host requests: ["/p/SniGgoeC-Dr7kVnf","/_next/static/css/app/layout.css?v=1797405586931","/_next/static/chunks/webpack.js?v=1797405586931","/_next/static/chunks/main-app.js?v=1797405586931","/_next/static/chunks/app-pages-internals.js","/_next/static/chunks/app/p/%5Bslug%5D/page.js","/favicon.ico","/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js"]
+
+=== 4. DoD: state written inside the app survives a refresh ===
+PASS  clicked a talk card inside the sandbox — result=clicked
+PASS  the app really changed state — Rehearsed -> Idea
+PASS  state persisted under atoms_public_storage:<slugA> — keys=["atoms_public_storage:SniGgoeC-Dr7kVnf"]
+PASS  the public browser profile holds no author preview bucket — keys=["atoms_public_storage:SniGgoeC-Dr7kVnf"]
+PASS  the persisted seed is JSON holding a local bucket — bytes=741
+PASS  DoD#1 refresh keeps the public state — before reload=Idea after reload=Idea
+PASS  the restored value is the stored one, not the shipped seed — seed=Rehearsed after reload=Idea
+PASS  the restored frame is still opaque — window.origin=null
+PASS  the frame cannot reach the workspace API (connect-src 'none') — result=BLOCKED:TypeError
+
+=== 5. DoD: a second slug neither sees nor clobbers that state ===
+PASS  B boots with its own fresh seed — A=Idea B=Rehearsed
+PASS  clicked a card in B too, so both buckets hold state — result=clicked
+PASS  B changed its own state — Rehearsed -> Idea
+PASS  both slugs own a bucket — keys=["atoms_public_storage:SniGgoeC-Dr7kVnf","atoms_public_storage:yEPexvhj0DlLxY8n"]
+PASS  still no author preview bucket — keys=["atoms_public_storage:SniGgoeC-Dr7kVnf","atoms_public_storage:yEPexvhj0DlLxY8n"]
+PASS  working in B left the A bucket byte-identical — A bytes=741 before and after B
+PASS  B wrote into its own bucket, not A's — A bytes=741 B bytes=741
+PASS  DoD#2 A still shows A state after the round trip through B — A after round trip=Idea, expected Idea
+PASS  B still shows its own state — B again=Idea, expected Idea
+
+=== 6. an unpublished slug is a 404 for the same browser ===
+PASS  DELETE /publish -> 200 — status=200
+PASS  no app frame is served for the unpublished slug — frame=false
+PASS  the visitor sees a 404 page — body="404 | This page could not be found."
+
+=== cleanup ===
+PASS  the probe browser was closed
+PASS  throwaway browser profile removed — E:/Hermes/profiles/backend-forge/cache/scratch/s15-06/chrome-profile
+
+=== SUMMARY ===
+checks failed: 0
+RESULT: ALL PASS
+Finished: 2026-12-16T07:19:56.690Z

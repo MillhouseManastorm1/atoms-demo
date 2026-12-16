@@ -1,0 +1,93 @@
+S15-06 DoD — public page /p/[slug]
+Base URL:  http://127.0.0.1:3106
+Started:   2026-12-16T07:19:05.624Z
+
+=== 1. workspace + project inventory ===
+PASS  POST /api/bootstrap -> 200 — status=200
+PASS  workspace id present
+PASS  seed projects created — count=2
+PASS  crewboard project found — id=p_we5f23f6a8c9_crewboard
+PASS  GET /api/projects/:id -> 200 — status=200
+PASS  project A has index.html
+PASS  project A starts unpublished — publication=null
+PASS  project A has a current version — versionId=p_we5f23f6a8c9_crewboard__v3
+
+=== 2. publish A (live = v3) ===
+PASS  project A current version number is known — currentVersionNumber=3
+PASS  POST /publish -> 200 — status=200
+PASS  publish defaults to the current version — liveVersionNumber=3
+PASS  slug is 16 base64url chars — slug=We2VRaYKVBq3an2v
+slugA = We2VRaYKVBq3an2v  liveVersionNumber = 3
+
+=== 3. GET /p/[slug] as an anonymous visitor ===
+PASS  GET /p/slugA -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  Cache-Control carries no-store — cache-control="no-store, must-revalidate"
+PASS  no Set-Cookie on the public page (no workspace minted) — set-cookie count=0
+PASS  top bar rendered (data-testid="public-topbar")
+PASS  top bar shows the publication title
+PASS  top bar shows the live version badge v3
+PASS  top bar shows "Built with Atoms Demo"
+PASS  no workspace shell in the HTML
+PASS  iframe is not server-rendered (built on mount)
+PASS  page is NOT the draft payload: no draft marker
+
+=== 4. the same slug answers the same thing twice (server half of "refresh keeps state") ===
+PASS  second GET /p/slugA -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  same live version badge on both requests
+
+=== 5. a draft edit must not reach the public page ===
+PASS  draft edit actually changed index.html
+PASS  POST /files -> 200 — status=200
+PASS  draft saved as v4 — versionNumber=4
+PASS  project current pointer moved to the draft — current=p_we5f23f6a8c9_crewboard__v4
+PASS  publication live pointer still on v3 — liveVersionNumber=3
+PASS  GET /p/slugA after draft -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  badge still v3 after the draft
+PASS  draft marker did NOT reach the public page
+
+=== 6. re-point Live to v4 -> next request shows it (no cache window) ===
+PASS  POST /publish {versionId: draft v4} -> 200 — status=200
+PASS  slug unchanged after re-publish — slug=We2VRaYKVBq3an2v
+PASS  liveVersionNumber is now 4
+PASS  GET /p/slugA after re-publish -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  badge switched to v4
+PASS  new live payload is served (draft marker now present)
+PASS  Cache-Control still no-store — cache-control="no-store, must-revalidate"
+
+=== 7. a second slug: isolated content, isolated URL ===
+PASS  POST /api/projects -> 201 — status=201
+PASS  project B created — id=p_8fa81fe8-c775-46d9-8d30-aa9bd8ad1c0b
+PASS  POST /files on B -> 200 — status=200
+PASS  POST /publish B -> 200 — status=200
+PASS  slugB is a distinct 16-char slug — slugB=WfRoMg_RyieF3CNS
+PASS  GET /p/slugB -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  B shows its own payload
+PASS  B does NOT contain A content
+PASS  A still shows only A content after visiting B
+PASS  A and B render different titles
+
+=== 8. unpublish -> 404, and the 404 is not cached either ===
+PASS  DELETE /publish -> 200 — status=200
+PASS  isActive flipped false
+PASS  GET /p/slugA after unpublish -> 404 — status=404 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+PASS  404 body carries no app payload
+PASS  404 Cache-Control carries no-store — cache-control="no-store, must-revalidate"
+PASS  unpublishing A left B live
+
+=== 9. unknown and malformed slugs are all 404 ===
+PASS  unknown but well-formed slug -> 404 — path=/p/abcdefghijklmnop status=404
+PASS  too short -> 404 — path=/p/short status=404
+PASS  too long -> 404 — path=/p/A1b2C3d4E5f6G7h8x status=404
+PASS  16 chars with a dot -> 404 — path=/p/A1b2C3d4E5f6G7.8 status=404
+PASS  namespace-shaped slug -> 404 — path=/p/atoms_public_sto status=404
+PASS  unknown slug body has no payload
+
+=== 10. re-publish after unpublish restores the same URL ===
+PASS  POST /publish after unpublish -> 200 — status=200
+PASS  same slug restored — slug=We2VRaYKVBq3an2v
+PASS  GET /p/slugA is live again -> 200 — status=200 cache-control="no-store, must-revalidate" content-type="text/html; charset=utf-8"
+
+=== SUMMARY ===
+checks failed: 0
+RESULT: ALL PASS
+Finished: 2026-12-16T07:19:09.431Z

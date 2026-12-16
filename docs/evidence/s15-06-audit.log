@@ -1,0 +1,213 @@
+# M5 full-history secret audit (blueprint v4.1 section 7.2)
+# at: 2026-12-16T07:20:53.087Z
+# host: win32 x64 / node v22.23.1
+# repo: F:\hand\技术文档\temp\demo
+# head: 0669061cced4f68d1f7da9519e552fb42be4af39 S15-05: publish/update/unpublish server API
+# commits (all refs): 33
+# tracked files: 291
+# pattern source: F:\hand\技术文档\temp\_m5audit\patterns.txt (outside the repo; echoed masked below)
+# pattern: (sk-|api_key|password|github_pat_|ghp_|[REDACTED]|[REDACTED]|[REDACTED])
+# pattern alternatives: 5 neutral + 3 personal-data (masked in this log, zero-tolerance)
+# masking: owner PII in this log is masked; the unmasked run is kept outside the repo
+
+=== 0. repository state ===
+--- $ git status --short
+A  scripts/s15-06-browser.mjs
+A  scripts/s15-06-dod.mjs
+A  src/app/p/[slug]/page.tsx
+A  src/components/public/PublicAppView.tsx
+M  src/lib/db/publications.ts
+A  src/lib/public/__tests__/public-source-freeze.test.ts
+A  src/lib/public/__tests__/storage.test.ts
+A  src/lib/public/storage.ts
+?? docs/evidence/s15-06-browser.log
+?? docs/evidence/s15-06-dod.log
+?? docs/evidence/s15-06-typecheck.log
+?? docs/evidence/s15-06-vitest.log
+--- $ git rev-list --all --count
+33
+
+=== 1. literal v4.1 pattern over the working tree ===
+--- $ git grep -n -I -i -E "<pattern>" -- .
+hits: 28884
+  .env.example:9:POSTGRES_PASSWORD=atoms_change_me
+  .env.example:24:LLM_API_KEY=
+  README.md:50:cp .env.example .env          # set POSTGRES_PASSWORD and the matching DATABASE_URL
+  docker-compose.yml:5:#   cp .env.example .env   # then set POSTGRES_PASSWORD / DATABASE_URL
+  [S15-06 trim] The remaining 28,848 hit lines of this section are the historical
+  evidence logs re-matching the literal v4.1 pattern (.env.example, README, and every
+  prior docs/evidence/*.log that discusses secret handling). They are byte-identical
+  to the S15-05 run and none of them comes from S15-06 code. The untrimmed 9.5 MB log
+  is kept outside the repository at
+  E:/Hermes/profiles/backend-forge/cache/scratch/s15-06/s15-06-audit-full.log
+  (committing it would re-feed this same amplification into the next audit).
+=== 2. literal v4.1 pattern over every commit in every ref ===
+--- $ git grep -n -I -i -E "<pattern>" $(git rev-list --all)   # 33 commits
+hits: 82788 at distinct paths: 27
+--- per commit (proves every commit was walked, not just the tip)
+  0669061 2026-12-16 S15-05: publish/update/unpublish server API -> hits=28884
+  e4317b6 2026-12-16 S15-04: publications table + versions UNIQUE(project_id,id) composite FK migration (pure additive) -> hits=28878
+  8bf28ca 2026-12-16 S15-03: pin the memory file in context and ship it with the Crewboard seed -> hits=9622
+  b502605 2026-12-16 S15-02: ARCHITECTURE.md quota and validation upgrade (8 project files + 1 root memory slot, 8KB cap, srcdoc silently ignores .md) -> hits=4808
+  176d66b 2026-12-16 S15-01: lock v1.0-submission baseline evidence (tag + phase branch) -> hits=2401
+  26bb507 2026-12-16 M6 evidence: refresh audit log and screenshots from the PM review re-run -> hits=2401
+  15b9368 2026-12-16 M6 evidence: rerun on the final image (1dd07a24) — four browser phases, public probe, audit over the full tree -> hits=1239
+  472ebbb 2026-12-16 M6: an aborted run may not repaint the project the user switched to -> hits=907
+  e695253 2026-12-16 M6: secret audit re-run over the final tree (value-shaped 0, personal data 0, literal 3399/3399 adjudicated) -> hits=907
+  daf9f90 2026-12-16 M6 evidence: retest logs, screenshots, public probe, README section -> hits=575
+  6b3ec25 2026-12-16 M6: pre-launch QA fixes — optimistic bubbles, live code streaming, mode switch, chips, scroll, overlap, details -> hits=575
+  9db7561 2026-12-16 M5: republication receipt - fresh object store, public window disclosed, old repo pending deletion -> hits=243
+  ca67945 2026-12-16 M5: publication receipt - what the history rewrite changed and what it could not -> hits=243
+  50c95ec 2026-12-16 M5: map the squashed commit in the deploy record; audit re-run at the rewritten head -> hits=243
+  69426a9 2026-12-16 M5: full-history audit regenerated at the rewritten HEAD (personal data: 0 hits) -> hits=160
+  968cf78 2026-12-16 M5: full-chain QA, guard gates over HTTP, README, and a no-PII audit script -> hits=77
+  3575bc9 2026-12-16 M4: label the receipt's sha as generation-time; point the README at it -> hits=57
+  9dedc25 2026-12-16 M4: acceptance receipt generated per item from the evidence tree -> hits=57
+  5f5dcb4 2026-12-16 M4: re-measure the visual-edit and 45 s gates against the delivered image; final DB wipe -> hits=57
+  73f640d 2026-12-16 M4: preset-1 UI path measured through a real LLM timeout and Retry; gate reads icon toggles -> hits=57
+  917ab9a 2026-12-16 M4: evidence tree, two-layer secret scan, environment re-check, teardown helpers -> hits=57
+  c876e9a 2026-12-16 M4: capture the picked element without the hover outline; browser gate hardening -> hits=40
+  54d2b3f 2026-12-16 M4: browser-gate testids + live harness modes (seedcheck/presets) -> hits=40
+  cf98612 2026-12-16 M4: showcase seed baked from the real pipeline (Crewboard, 2 generated versions) + chat turn ordering tie-break -> hits=40
+  0866add 2026-12-16 M4: preset prompts, empty/error states with retry, planner brief ceiling fix, visual-edit chip (unverified yet) -> hits=40
+  9f92ae7 2026-12-16 M3: Issue Report resolve loop, append-only Restore/Remix, following-agents wiring -> hits=40
+  2028f59 2026-12-16 M2 evidence: budget amendment to 16384/120000 plus a clean first-attempt Team run -> hits=37
+  9b1420e 2026-12-16 M2 evidence: record how the refresh gate is proven and the blocked browser attempt -> hits=33
+  990ecd2 2026-12-16 M2: agent runtime hot-swap, streaming parser, guardrails, atomic versioning -> hits=33
+  fadb222 2026-12-16 M1 evidence: gate logs + workbench screenshots -> hits=17
+  e72027a 2026-12-16 M1: workbench + sandbox loop (HttpOnly workspace, project CRUD, srcDoc CSP, code save, real diff) -> hits=7
+  023ce88 2026-12-15 docs: document the SSH-tunnel workflow for local dev against the deployed PG -> hits=7
+  72c4833 2026-12-15 M0: project skeleton (Next.js standalone + Drizzle/PG + compose + health + mock NDJSON stream) -> hits=6
+--- distinct paths ever matched
+  .env.example
+  README.md
+  docker-compose.yml
+  docs/evidence/m1-secret-scan.log
+  docs/evidence/m2-README.md
+  docs/evidence/m2-budget-amend.log
+  docs/evidence/m2-secret-scan.log
+  docs/evidence/m3-README.md
+  docs/evidence/m3-secret-scan.log
+  docs/evidence/m4-README.md
+  docs/evidence/m4-env-check.log
+  docs/evidence/m4-secret-scan.log
+  docs/evidence/m5-secret-audit.log
+  docs/evidence/m6-secret-audit.log
+  docs/evidence/s15-02-audit.log
+  docs/evidence/s15-03-audit.log
+  docs/evidence/s15-04-audit.log
+  docs/evidence/s15-04-gates.log
+  docs/evidence/s15-05-audit.log
+  package-lock.json
+  scripts/hermes-provider.mjs
+  scripts/m4-secret-scan.sh
+  scripts/m5-audit.mjs
+  scripts/provision-llm-channel.sh
+  src/lib/env.ts
+  src/lib/runtime/direct-llm.ts
+  src/lib/runtime/llm-client.ts
+
+=== 3. adjudication of every distinct hit (residual must be 0) ===
+total matching lines adjudicated: 111672 / 111672
+personal-data hits among them (never adjudicable, counted as residual): 0
+  61290  documentation prose with no value (evidence logs and README discussing secret handling)
+  39120  env-var-name-only (the pattern matched an identifier, no value follows)
+   4044  pattern-description prose (a scan log quoting the pattern it searched for)
+   5418  placeholder value (allowlisted non-secret literal)
+    444  source code referencing a variable name (src/, scripts/)
+   1356  word-boundary false positive (e.g. "queue-microtask" contains sk-)
+unadjudicated: 0
+
+=== 3b. personal-data alternatives — zero tolerance, worktree AND every commit ===
+These alternatives are the owner's own identifiers: exactly what this audit exists
+to keep out of a public repository. They are not adjudicable — the only acceptable
+count is zero. Alternatives are labelled by index; their values are never echoed.
+  alt#1: worktree hits = 0, history hits = 0 at 0 commit(s)
+  alt#2: worktree hits = 0, history hits = 0 at 0 commit(s)
+  alt#3: worktree hits = 0, history hits = 0 at 0 commit(s)
+personal-data total: 0
+
+=== 4. value-shaped scan (real credential shapes only) — must be zero ===
+  openai-style key: confirmed hits = 0   (candidates via -F 'sk-': 13394)
+  github classic pat: confirmed hits = 0   (candidates via -F 'ghp_': 6679)
+  github fine-grained pat: confirmed hits = 0   (candidates via -F 'github_pat_': 6679)
+  github oauth token: confirmed hits = 0   (candidates via -F 'gho_': 62)
+  slack token: confirmed hits = 0   (candidates via -F 'xox': 92)
+  aws access key id: confirmed hits = 0   (candidates via -F 'AKIA': 62)
+  jwt: confirmed hits = 0   (candidates via -F 'eyJ': 1406)
+  bearer header value: confirmed hits = 0   (candidates via -F 'Bearer ': 2818)
+  postgres url with inline password: confirmed hits = 0   (candidates via -F 'postgres': 27794)
+  pem private key: confirmed hits = 0   (candidates via -F '-----BEGIN ': 62)
+value-shaped total: 0
+
+=== 5. forbidden paths over the complete path history ===
+--- $ git log --all --pretty=format: --name-only | sort -u   -> 284 distinct paths
+--- $ ... | grep -E forbidden (real env files, account.txt, office documents)
+  none
+--- the only .env* path ever tracked (a template, not a value file):
+  .env.example
+--- $ git log --all --diff-filter=A --name-only | sort -u | wc -l   (paths ever added)
+284
+
+=== 6. .gitignore coverage ===
+--- $ cat .gitignore
+  # dependencies
+  node_modules/
+  .pnpm-store/
+  
+  # next.js build output
+  .next/
+  out/
+  next-env.d.ts
+  *.tsbuildinfo
+  
+  # env files (never commit real secrets)
+  .env
+  .env.*
+  !.env.example
+  
+  # local data / dumps
+  *.sql.gz
+  *.dump
+  pgdata/
+  
+  # confidential source material that lives in the parent folder (must never be committed)
+  *.docx
+  *.doc
+  *.pdf
+  account.txt
+  ROOT*
+  _private/
+  
+  # logs / os noise
+  *.log
+  # …except the committed M1 gate evidence logs
+  !docs/evidence/*.log
+  npm-debug.log*
+  .DS_Store
+  Thumbs.db
+  
+--- $ git check-ignore -v <path>   (the paths that exist on this host)
+  .env (exists=false) -> .gitignore:12:.env	.env
+  .env.local (exists=false) -> .gitignore:13:.env.*	.env.local
+  account.txt (exists=false) -> .gitignore:25:account.txt	account.txt
+  x.docx (exists=false) -> .gitignore:22:*.docx	x.docx
+  .next/BUILD_ID (exists=false) -> .gitignore:6:.next/	.next/BUILD_ID
+  node_modules/.package-lock.json (exists=true) -> .gitignore:2:node_modules/	node_modules/.package-lock.json
+  docs/evidence/m4-seed.log (exists=true) -> not ignored (or absent)
+
+=== 7. gitleaks ===
+gitleaks: NOT INSTALLED on this host (`gitleaks version` -> command not found).
+Recorded as-is: nothing was installed and no substitute tooling was added.
+Substitute per the card: section 2 scans the full content of all commits,
+section 4 scans value shapes over worktree AND history, section 3 adjudicates
+every literal hit. Together they cover what `gitleaks detect` covers for this
+repository, and the absence of the binary is stated rather than papered over.
+
+=== verdict ===
+  PASS  value-shaped secrets: 0 hit(s)
+  PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
+  PASS  literal-pattern hits fully adjudicated: 111672/111672
+  PASS  no forbidden path in the complete path history (0 found)
+  PASS  RESULT: ALL PASS
+# finished_at: 2026-12-16T07:21:09.861Z
