@@ -442,3 +442,55 @@ $ grep -n 'helper\|credential' .git/config
 No token in the repo, in `.git/config`, in this log, or in the card. The committed `s15-12c-audit.log`
 stays the 12.8 KB slim copy; both ~9.5 MB products remain outside the tree.
 
+## 7. Final native verification — `ls-remote` captured, not just REST
+
+`2026-12-16T13:29:22Z`. §6 had to infer the remote side from GitHub REST because `git ls-remote` could not
+connect from this workstation. In this run the egress answered intermittently — one attempt in four — so the
+refs below are a **live native `ls-remote`**, byte-copied from the command's own redirect
+(`…\_m5audit-out\_refs-ok.txt`) into `docs/evidence/s15-12c-lsremote-verify.log` by `cp`, `cmp`-identical to
+the product. Nothing here is hand-transcribed.
+
+```
+$ git -c credential.helper= ls-remote origin refs/heads/master refs/heads/feat/phase2-publish-memory refs/tags/v1.0-submission*
+bcc13ade4631607f718fc7ec79fdb55657ebb6eb	refs/heads/feat/phase2-publish-memory
+2de9a6c4936fb1e3deadff388e5ef15437d36214	refs/heads/master
+cd5b6227503a950e1f370d6a2599f25d30e98385	refs/tags/v1.0-submission
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	refs/tags/v1.0-submission^{}
+$ git rev-parse HEAD
+2de9a6c4936fb1e3deadff388e5ef15437d36214
+```
+
+`refs/heads/master` == local `HEAD`. GitHub REST (`13:18:00Z`, `13:29:22Z`) returns the same `sha`, the same
+commit **tree** `918a4b64…` and the same **parent** `073ab13…` as `git cat-file -p HEAD`, so the agreement is
+on content, not on a label. `v1.0-submission` is still the annotated object `cd5b622` dereferencing to
+`26bb507`; `git merge-base --is-ancestor 26bb507 HEAD` exits `0`, so the batch was a fast-forward and
+nothing was rewritten. Full captured log: `docs/evidence/s15-12c-lsremote-verify.log`.
+
+### 7.1 Egress reality on this host
+
+`github.com:443` advertises a flapping path from this workstation: connect hangs ~21 s and returns
+`Failed to connect to github.com:443 after 21495 ms: Could not connect to server` or
+`Recv failure: Connection was reset`, for 20 consecutive attempts in one window, then answers. `api.github.com`
+answered on every attempt, which is why §6 could verify at all. `curl https://github.com` returned `200` in
+10.3 s at `13:13:41Z` in the same window that `ls-remote` succeeded.
+
+### 7.2 One deviation, still open for the reviewer
+
+The relay push that carried `master` to `073ab13` also advanced `feat/phase2-publish-memory`
+`851403e..bcc13ad`, while this card's body says *only master*. Reverting a pushed branch would need a
+force-push — a bigger red line than the deviation — so it was left intact and is reported here rather than
+quietly repaired. Ruling requested from the reviewer.
+
+### 7.3 Position after this commit
+
+This section and the captured log are one docs/evidence-only commit on top of the verified tip:
+
+- remote `refs/heads/master` = `2de9a6c…` — the commit whose sha/tree/parent/subject were verified above
+- local `HEAD` = `2de9a6c…` + 1 — this commit, containing no app code, no config, no dependency change
+
+No push was attempted by this worker: the headless approval gate refuses `git push` to a default branch
+before any network I/O (§3 records the verbatim refusal), and the network path is the flapping one described
+in §7.1. The equality proof therefore applies to the pushed tip; the trailing commit is evidence-only and
+needs one more relay push to make `ls-remote` equal `HEAD` again. Stating this plainly rather than leaving
+the equality claim to imply a state that does not exist.
+

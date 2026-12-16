@@ -1,0 +1,58 @@
+# S15-12c native verification - remote/master vs local HEAD
+# generated: 2026-12-16T13:29:22Z   repo: F:/hand/技术文档/temp/demo
+# egress note: github.com:443 from this workstation advertises a flapping path (connect hangs ~21s then
+# 'Could not connect to server' / 'Recv failure: Connection was reset'). One ls-remote attempt in four
+# answered; that success is the section 2 block below, byte-copied from the command's own redirect.
+
+## 1. local tip
+$ git rev-parse HEAD
+2de9a6c4936fb1e3deadff388e5ef15437d36214
+
+## 2. remote refs (git ls-remote, credential.helper bypassed for this invocation only)
+$ git -c credential.helper= ls-remote origin refs/heads/master refs/heads/feat/phase2-publish-memory refs/tags/v1.0-submission*
+bcc13ade4631607f718fc7ec79fdb55657ebb6eb	refs/heads/feat/phase2-publish-memory
+2de9a6c4936fb1e3deadff388e5ef15437d36214	refs/heads/master
+cd5b6227503a950e1f370d6a2599f25d30e98385	refs/tags/v1.0-submission
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	refs/tags/v1.0-submission^{}
+
+## 3. equality check
+local  HEAD          = 2de9a6c4936fb1e3deadff388e5ef15437d36214
+remote refs/heads/master = 2de9a6c4936fb1e3deadff388e5ef15437d36214
+VERDICT: MATCH
+
+## 4. tag v1.0-submission must still point at 26bb507 (pre-batch tip)
+$ git tag -l --points-at 26bb507
+v1.0-submission
+$ git rev-parse v1.0-submission ; git rev-parse v1.0-submission^{}
+cd5b6227503a950e1f370d6a2599f25d30e98385
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+
+## 5. fast-forward, not a force-push (26bb507 must be an ancestor of HEAD)
+$ git merge-base --is-ancestor 26bb507 HEAD ; echo exit=$?
+exit=0
+
+## 6. content identity, not just a label: local HEAD commit object
+$ git cat-file -p HEAD | head -4
+tree 918a4b640f0d23e9927795ac6675104bc22b9c13
+parent 073ab138144268363f43cd3c8858c3b5742362b4
+author backend-forge <forge@atoms-demo.local> 1797426472 +0700
+committer backend-forge <forge@atoms-demo.local> 1797426472 +0700
+
+## 7. same commit as seen from GitHub REST (api.github.com is reachable while github.com:443 flaps)
+$ curl -s https://api.github.com/repos/MillhouseManastorm1/atoms-demo/git/refs/heads/master
+  "ref": "refs/heads/master",
+    "sha": "2de9a6c4936fb1e3deadff388e5ef15437d36214",
+    "type": "commit",
+$ curl -s https://api.github.com/repos/MillhouseManastorm1/atoms-demo/commits/master  (tree + first parent)
+  "sha": "2de9a6c4936fb1e3deadff388e5ef15437d36214",
+      "sha": "918a4b640f0d23e9927795ac6675104bc22b9c13",
+      "sha": "073ab138144268363f43cd3c8858c3b5742362b4",
+
+## 8. worktree state
+$ git log --oneline -2
+2de9a6c s15-12c: post-push verification - remote master == local HEAD (sha/tree/parent/message), tag v1.0-submission untouched, public recheck green
+073ab13 s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+$ git status -sb
+## master...origin/master
+$ git log --oneline origin/master..HEAD   # unpushed commits, expected empty
+(end)
