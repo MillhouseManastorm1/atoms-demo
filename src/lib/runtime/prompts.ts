@@ -39,6 +39,27 @@ const PROJECT_LIMITS = `Hard limits enforced by the server after your output is 
 - no external network requests, no external assets, no CDN links: the preview runs inside a sandboxed iframe with a strict CSP`;
 
 /**
+ * Tier 1 (T1-D2): Alex's data contract. The injected `window.atomsDb` is the
+ * only supported way out of the sandbox, and the same file has to keep working
+ * once the project is exported as a ZIP and opened offline, which is why the
+ * localStorage fallback is part of the instruction rather than an afterthought.
+ */
+const ATOMS_DB_PROTOCOL = `Data and persistence — window.atomsDb:
+- When the app stores anything the user expects to find again after a reload (todos, notes, scores, bookings, settings), persist it through the injected window.atomsDb SDK. It is a Promise API:
+    await window.atomsDb.list(collection, { limit: 50 })  -> array of records, each with an "id"
+    await window.atomsDb.create(collection, data)         -> the stored record, including its new "id"
+    await window.atomsDb.update(collection, id, data)     -> the updated record
+    await window.atomsDb.remove(collection, id)           -> the server's confirmation for the deleted id
+- collection is a name you choose. It must be lowercase letters, digits, underscores or dashes, 40 characters at most (e.g. "todos", "todos_2024"); an uppercase or spaced name is rejected, not quietly renamed. It needs no declaration — writing to it creates it. data is a plain JSON object of the record's fields (strings, numbers, booleans, null, and arrays or objects of those). Never pass a function, a DOM node or a class instance.
+- Record ids are opaque strings. Keep them in variables or data-id attributes; never parse, sort or increment them.
+- Every call returns a Promise that can reject. The rejection is an Error with a .code: "DB_INVALID_ARGS" when the call is malformed, "DB_TIMEOUT" when the workspace does not answer within 10 seconds, otherwise the server's own code. Always handle it (await inside try/catch, or .catch) — an unhandled rejection shows up as a crashed preview. A failed read must render the empty or seeded state and leave the rest of the page working; never let it blank the app.
+- The preview iframe has no network access at all (CSP connect-src 'none'): fetch, XMLHttpRequest, WebSocket, EventSource and importing a URL all fail, and no absolute URL may appear in your code. window.atomsDb is the only way data leaves the frame.
+- The exported ZIP is opened offline by double-clicking index.html, where window.atomsDb does not exist. So every storage access is guarded, and the same file works in both places:
+    var db = (typeof window.atomsDb === "undefined") ? localBackend() : window.atomsDb;
+  Implement localBackend() yourself on top of localStorage with the same four methods and the same Promise signatures (always resolve or reject, never throw synchronously), so that no other line of your app branches on it: one JSON key per collection, ids from Date.now().toString(36) + Math.random().toString(36).slice(2, 8). Test for atomsDb where you first need it, not once at startup, and keep the fallback correct when it is absent.
+- Do not treat the preview's localStorage as the database: it is kept by the browser, is not the project data, is not visible in the Data panel and does not travel with the published app. It is the offline fallback only.`;
+
+/**
  * The root ARCHITECTURE.md is Alex's memory of this project across turns
  * (§2 S15-03). The four headings are a contract rather than a suggestion: the
  * showcase seed ships the same four, and the file is re-read on every turn, so
@@ -98,7 +119,8 @@ Reply with ONLY a JSON object, no prose, no code fences:
   "acceptanceChecklist": ["<checkable statement>", "..."]
 }
 
-Be specific: name the sections, the interactions and the visual direction. Alex receives this brief verbatim.`;
+Be specific: name the sections, the interactions and the visual direction. Alex receives this brief verbatim.
+When the app has to remember data, say so and leave the transport to Alex: it uses the injected window.atomsDb SDK. Never ask for fetch, a CDN, a backend server or a hard-coded URL — the preview has no network access.`;
 }
 
 /** Alex's standing system prompt. */
@@ -113,6 +135,8 @@ ${modeLine}
 ${TAG_PROTOCOL}
 
 ${PROJECT_LIMITS}
+
+${ATOMS_DB_PROTOCOL}
 
 ${MEMORY_PROTOCOL}`;
 }

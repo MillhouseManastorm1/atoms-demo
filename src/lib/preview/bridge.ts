@@ -4,12 +4,62 @@
  * Runs *before* any business script and provides:
  *   - virtual `localStorage` / `sessionStorage` (the iframe has no
  *     `allow-same-origin`, so the real APIs throw SecurityError);
+ *   - `window.atomsDb`, the sandboxed data SDK (tier 1, T1-D2) — the one channel
+ *     generated code may use to reach the project database;
  *   - `console.*` capture and `error` / `unhandledrejection` capture;
  *   - a `ready` / `loaded` handshake so "Preview loaded" means the frame really ran.
  *
  * Every message carries the per-render random `bridgeToken`; the parent refuses
  * anything whose source, origin or token does not match (§4.3.4).
+ *
+ * The frame stays at `connect-src 'none'` with no `allow-same-origin` (T1-D1):
+ * the SDK is a `postMessage` pipe, never a network client.
  */
+
+/** T1-D2: how long the sandbox waits for a `db.response` before it rejects. */
+export const DB_REQUEST_TIMEOUT_MS = 10_000;
+
+/** T1-D2: the four operations of the injected data SDK. */
+export type AtomsDbOp = 'list' | 'create' | 'update' | 'remove';
+
+/**
+ * The wire contract the injected SDK posts, and the contract the parent
+ * (`PreviewPane` / `PublicAppView`) answers. `bridge-guard` validates the
+ * request side; the reply is validated by the frame itself (source + token).
+ *
+ * Replies: `{ ok: true, data }` where `data` is the array for `list`, the stored
+ * record (always carrying `id`) for `create` / `update`, and the server's
+ * confirmation for `remove`; or `{ ok: false, error: { code, message } }`.
+ */
+export type AtomsDbRequest = {
+  type: 'db.request';
+  token: string;
+  projectId: string;
+  requestId: string;
+  op: AtomsDbOp;
+  collection: string;
+  id?: string;
+  data?: Record<string, unknown>;
+  limit?: number;
+};
+
+export type AtomsDbResponse =
+  | {
+      type: 'db.response';
+      token: string;
+      projectId: string;
+      requestId: string;
+      ok: true;
+      data: unknown;
+    }
+  | {
+      type: 'db.response';
+      token: string;
+      projectId: string;
+      requestId: string;
+      ok: false;
+      error: { code: string; message: string };
+    };
 
 export type BridgeStorageSeed = {
   /** `atoms_preview_storage:<projectId>` values restored by the parent. */
@@ -118,6 +168,166 @@ export function buildBridgeScript(config: BridgeConfig): string {
 
   installStorage("localStorage");
   installStorage("sessionStorage");
+
+  // --- window.atomsDb: sandboxed data SDK (tier 1, T1-D2) -------------------
+  // The frame has no allow-same-origin and its CSP keeps connect-src 'none', so
+  // generated code can neither fetch the host API nor open a socket. Every read
+  // and write is therefore one db.request post that the parent validates
+  // (source + null origin + Zod + token) and answers with db.response. A request
+  // nobody answers is rejected after DB_TIMEOUT_MS so an app can never hang.
+  var DB_TIMEOUT_MS = ${DB_REQUEST_TIMEOUT_MS};
+  var COLLECTION_RE = /^[a-z0-9_-]{1,40}$/;
+  var ID_MAX = 120;
+  var LIMIT_MAX = 100;
+  var FORBIDDEN_KEYS = ["__proto__", "constructor", "prototype"];
+  var dbSeq = 0;
+  var dbPending = new Map();
+
+  function dbError(code, message) {
+    var error = new Error(message);
+    error.name = "AtomsDbError";
+    error.code = code;
+    return error;
+  }
+
+  function dbReject(code, message) {
+    return Promise.reject(dbError(code, message));
+  }
+
+  function goodCollection(collection) {
+    return typeof collection === "string" && COLLECTION_RE.test(collection);
+  }
+
+  function goodId(id) {
+    return typeof id === "string" && id.length > 0 && id.length <= ID_MAX;
+  }
+
+  // The SDK checks its own arguments too, so a mistake surfaces immediately as a
+  // rejection instead of becoming a silent 10s timeout. It is a courtesy to the
+  // app author, not a security control: the parent validates every message
+  // again from scratch, because generated code can post anything it likes.
+  function goodData(data) {
+    if (data === null || typeof data !== "object" || Array.isArray(data)) return false;
+    for (var i = 0; i < FORBIDDEN_KEYS.length; i += 1) {
+      if (Object.prototype.hasOwnProperty.call(data, FORBIDDEN_KEYS[i])) return false;
+    }
+    return true;
+  }
+
+  function normaliseLimit(limit) {
+    if (typeof limit !== "number" || !isFinite(limit)) return undefined;
+    var value = Math.floor(limit);
+    if (value < 1) return undefined;
+    return value > LIMIT_MAX ? LIMIT_MAX : value;
+  }
+
+  function dbSend(op, fields) {
+    dbSeq += 1;
+    var requestId = "r" + dbSeq + "-" + Math.random().toString(36).slice(2, 10);
+    return new Promise(function (resolve, reject) {
+      var message = { type: "db.request", requestId: requestId, op: op };
+      for (var key in fields) {
+        if (Object.prototype.hasOwnProperty.call(fields, key) && fields[key] !== undefined) {
+          message[key] = fields[key];
+        }
+      }
+      var timer = setTimeout(function () {
+        if (!dbPending.has(requestId)) return;
+        dbPending["delete"](requestId);
+        reject(
+          dbError(
+            "DB_TIMEOUT",
+            "atomsDb." + op + " got no answer from the workspace within " + DB_TIMEOUT_MS + "ms"
+          )
+        );
+      }, DB_TIMEOUT_MS);
+      dbPending.set(requestId, { resolve: resolve, reject: reject, timer: timer });
+      try {
+        post(message);
+      } catch (err) {
+        // DataCloneError and friends: the payload never left the frame, so fail
+        // now rather than waiting out the timeout.
+        clearTimeout(timer);
+        dbPending["delete"](requestId);
+        reject(dbError("DB_INVALID_ARGS", "atomsDb." + op + " payload is not cloneable"));
+      }
+    });
+  }
+
+  function settleDbResponse(data) {
+    var pending = dbPending.get(data.requestId);
+    // Already answered, or given up on: a late reply must not resurrect it.
+    if (!pending) return;
+    dbPending["delete"](data.requestId);
+    clearTimeout(pending.timer);
+    if (data.ok === true) {
+      pending.resolve(data.data);
+      return;
+    }
+    var detail = data.error && typeof data.error === "object" ? data.error : {};
+    pending.reject(
+      dbError(
+        typeof detail.code === "string" && detail.code ? detail.code : "DB_ERROR",
+        typeof detail.message === "string" && detail.message
+          ? detail.message
+          : "atomsDb request was refused"
+      )
+    );
+  }
+
+  var atomsDb = {
+    list: function (collection, options) {
+      if (!goodCollection(collection)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.list needs a collection name like \\"todos\\" (lowercase letters, digits, underscore or dash)");
+      }
+      var limit = normaliseLimit(options && options.limit);
+      return dbSend("list", { collection: collection, limit: limit });
+    },
+    create: function (collection, data) {
+      if (!goodCollection(collection)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.create needs a collection name like \\"todos\\" (lowercase letters, digits, underscore or dash)");
+      }
+      if (!goodData(data)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.create needs a plain object of fields");
+      }
+      return dbSend("create", { collection: collection, data: data });
+    },
+    update: function (collection, id, data) {
+      if (!goodCollection(collection)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.update needs a collection name like \\"todos\\" (lowercase letters, digits, underscore or dash)");
+      }
+      if (!goodId(id)) return dbReject("DB_INVALID_ARGS", "atomsDb.update needs the record id");
+      if (!goodData(data)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.update needs a plain object of fields");
+      }
+      return dbSend("update", { collection: collection, id: id, data: data });
+    },
+    remove: function (collection, id) {
+      if (!goodCollection(collection)) {
+        return dbReject("DB_INVALID_ARGS", "atomsDb.remove needs a collection name like \\"todos\\" (lowercase letters, digits, underscore or dash)");
+      }
+      if (!goodId(id)) return dbReject("DB_INVALID_ARGS", "atomsDb.remove needs the record id");
+      return dbSend("remove", { collection: collection, id: id });
+    }
+  };
+
+  try {
+    Object.defineProperty(window, "atomsDb", {
+      value: atomsDb,
+      configurable: true,
+      writable: false
+    });
+  } catch (err) {
+    try {
+      window.atomsDb = atomsDb;
+    } catch (err2) {
+      post({
+        type: "console",
+        level: "warn",
+        args: ["runtime bridge: could not install window.atomsDb"]
+      });
+    }
+  }
 
   ["log", "info", "warn", "error", "debug"].forEach(function (level) {
     var original = console[level];
@@ -313,9 +523,14 @@ export function buildBridgeScript(config: BridgeConfig): string {
 
   window.addEventListener("message", function (event) {
     var data = event.data;
-    if (!data || typeof data !== "object" || data.type !== "atoms.select") return;
+    if (!data || typeof data !== "object") return;
     if (event.source !== parent) return;
     if (data.token !== TOKEN) return;
+    if (data.type === "db.response") {
+      settleDbResponse(data);
+      return;
+    }
+    if (data.type !== "atoms.select") return;
     setPick(data.enabled === true);
   });
 

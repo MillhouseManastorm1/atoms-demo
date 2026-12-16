@@ -80,7 +80,66 @@ const SelectionModeSchema = z.object({
   enabled: z.boolean(),
 });
 
-export const BridgeMessageSchema = z.discriminatedUnion('type', [
+/**
+ * Tier 1 (T1-D2) — `window.atomsDb` request schema.
+ *
+ * The generated app is untrusted code, so what it asks the project database for
+ * is validated field by field before any query runs. `op` is the discriminator:
+ * each operation declares the payload it cannot work without (`id` for
+ * update/remove, `data` for create/update), so an update without an id is
+ * rejected here instead of reaching the storage layer.
+ */
+const DbBase = {
+  ...Base,
+  type: z.literal('db.request'),
+  requestId: z.string().min(1).max(80),
+  /**
+   * Alex's own name for the collection; the parent never trusts it as a table.
+   * Same rule as the PostgreSQL check constraint on `project_records.collection`
+   * (§T1-D5: `^[a-z0-9_-]{1,40}$`) — accepting an uppercase name here would only
+   * move the failure to an INSERT.
+   */
+  collection: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+};
+
+/** A record is opaque data: the parent must whitelist the fields it stores. */
+const DbRecord = z.record(z.unknown());
+
+const DbListSchema = z.object({
+  ...DbBase,
+  op: z.literal('list'),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+const DbCreateSchema = z.object({
+  ...DbBase,
+  op: z.literal('create'),
+  data: DbRecord,
+});
+
+const DbUpdateSchema = z.object({
+  ...DbBase,
+  op: z.literal('update'),
+  id: z.string().min(1).max(120),
+  data: DbRecord,
+});
+
+const DbRemoveSchema = z.object({
+  ...DbBase,
+  op: z.literal('remove'),
+  id: z.string().min(1).max(120),
+});
+
+export const DbRequestSchema = z.discriminatedUnion('op', [
+  DbListSchema,
+  DbCreateSchema,
+  DbUpdateSchema,
+  DbRemoveSchema,
+]);
+
+export type DbRequest = z.infer<typeof DbRequestSchema>;
+
+const RuntimeEventSchema = z.discriminatedUnion('type', [
   ConsoleSchema,
   ErrorSchema,
   RejectionSchema,
@@ -91,7 +150,29 @@ export const BridgeMessageSchema = z.discriminatedUnion('type', [
   SelectionModeSchema,
 ]);
 
+/**
+ * Two message families, two discriminators: `type` for the runtime events and
+ * `op` for the data SDK. Zod rejects a single discriminated union that repeats a
+ * `type` value, so the families are joined with `z.union` — every consumer still
+ * narrows on `type`.
+ */
+export const BridgeMessageSchema = z.union([RuntimeEventSchema, DbRequestSchema]);
+
 export type BridgeMessage = z.infer<typeof BridgeMessageSchema>;
+
+/**
+ * `__proto__` survives `postMessage` as an own property, but zod copies a record
+ * with `result[key] = value`, so the key silently becomes the prototype and the
+ * field disappears from the parsed output. Checking the raw payload is the only
+ * place the attack is still visible, and nothing hostile may reach a query
+ * builder that spreads a record.
+ */
+const FORBIDDEN_FIELD_KEYS = ['__proto__', 'constructor', 'prototype'];
+
+function hasPrototypeShadowing(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  return FORBIDDEN_FIELD_KEYS.some((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
 
 export type BridgeRejectReason = 'source' | 'origin' | 'shape' | 'token';
 
@@ -114,6 +195,12 @@ export function guardBridgeMessage(input: BridgeGuardInput): BridgeGuardResult {
   }
   if (event.origin !== BRIDGE_ORIGIN) {
     return { ok: false, reason: 'origin', detail: `unexpected origin: ${event.origin}` };
+  }
+  // Before the schema runs: `__proto__` must be rejected while it is still
+  // visible as a key, because zod drops it from the parsed record.
+  const rawData = (event.data as { data?: unknown } | null)?.data;
+  if (hasPrototypeShadowing(rawData)) {
+    return { ok: false, reason: 'shape', detail: 'record payload may not shadow the prototype chain' };
   }
 
   const parsed = BridgeMessageSchema.safeParse(event.data);

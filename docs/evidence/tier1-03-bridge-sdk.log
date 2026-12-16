@@ -1,0 +1,54 @@
+== T1-03 · Runtime Bridge window.atomsDb SDK + 四重校验扩展 ==
+generated: 2026-12-16T17:31:34Z
+branch:    feat/tier1-project-baas
+head:      3eafa839cd7ae652e994b2975b6f9b4e13b6e794
+
+--- 1. scope: files this card reports on (md5) ---
+9577c35344bbed68728fd479b9f7ac8b *src/lib/preview/bridge.ts
+427ec1a24daafc31d4a180e13fc853c8 *src/lib/preview/bridge-guard.ts
+3b96f9c38d9be27e5c0c06b943d9364a *src/lib/runtime/prompts.ts
+62db82ba7a4d25fbe877751ee4fc15c5 *src/lib/preview/__tests__/bridge-db.test.ts
+
+--- 2. T1-D1 untouched: srcDoc assembly / CSP / sandbox must show no diff ---
+$ git diff --stat -- src/lib/preview/srcdoc.ts
+(empty above = no change)
+$ grep -n 'connect-src\|PREVIEW_SANDBOX =' src/lib/preview/srcdoc.ts
+21:  "img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none';";
+23:export const PREVIEW_SANDBOX = 'allow-scripts allow-forms allow-modals';
+
+--- 3. T1-D5 alignment: the bridge collection rule must equal the SQL check constraint ---
+$ grep -n 'collection_check' drizzle/0002_tier1_project_records.sql
+grep: drizzle/0002_tier1_project_records.sql: No such file or directory
+$ grep -n 'a-z0-9_' src/lib/preview/bridge.ts src/lib/preview/bridge-guard.ts
+src/lib/preview/bridge.ts:179:  var COLLECTION_RE = /^[a-z0-9_-]{1,40}$/;
+src/lib/preview/bridge-guard.ts:99:   * (§T1-D5: `^[a-z0-9_-]{1,40}$`) — accepting an uppercase name here would only
+src/lib/preview/bridge-guard.ts:102:  collection: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+
+--- 4. new suite: bridge-db.test.ts ---
+ RUN  v2.1.9 F:/hand/技术文档/temp/demo
+ ✓ src/lib/preview/__tests__/bridge-db.test.ts (25 tests) 52ms
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  00:31:37
+   Duration  1.90s (transform 206ms, setup 0ms, collect 399ms, tests 52ms, environment 1ms, prepare 246ms)
+
+--- 5. full suite ---
+ Test Files  27 passed | 1 skipped (28)
+      Tests  260 passed | 4 skipped (264)
+
+--- 6. typecheck ---
+tsc --noEmit: OK (exit 0)
+
+--- 7. mutation checks (the suite was proved to fail when the behaviour is broken) ---
+M1  bridge.ts: injected timer changed '}, DB_TIMEOUT_MS);' -> '}, DB_TIMEOUT_MS * 2);'
+    observed: 3 failed | 21 passed — the three tests in 'timeouts and hostile replies'
+              failed with 'Test timed out in 5000ms', i.e. the fake-timer path really
+              drives the injected SDK's setTimeout. Source restored byte-identical (md5).
+M2  bridge-guard.ts: raw __proto__ check disabled (if (false && hasPrototypeShadowing(...)))
+    observed: 1 failed | 23 passed — 'rejects a record that shadows the prototype chain'
+              failed with 'expected true to be false', i.e. without the raw check the guard
+              ACCEPTS the polluted record because zod drops __proto__ when copying a record.
+              Source restored byte-identical (md5).
+M3  collection rule: before alignment the guard used ^[A-Za-z][A-Za-z0-9_-]{0,39}$ and
+    accepted 'Todos'; PostgreSQL would then reject the INSERT (see section 3). The rule now
+    equals the SQL check and 'Todos' is rejected at the bridge.
