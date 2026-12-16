@@ -1,0 +1,86 @@
+# T1-05 DoD log — the workbench Data tab
+# production build (next build + next start) + real PostgreSQL 18.7 + real headless Chromium over CDP
+# generated 2026-12-16T18:46:06Z
+
+## 1. typecheck / unit tests / DB-integration tests
+npm run typecheck  -> exit 0 (tsc --noEmit, no output)
+  Test Files  30 passed | 2 skipped (32)
+  Tests  303 passed | 15 skipped (318)
+  (same suite with TEST_DATABASE_URL — real PostgreSQL)
+  Test Files  32 passed (32)
+  Tests  318 passed (318)
+
+## 2. seed through the real REST surface: preview todos x3 + notes x2, publish, public todos x2
+PASS POST /api/bootstrap -> 200
+     workspace=w_9e652881-35fc-4f30-819c-efc8144cbc6a projects=2
+PASS POST /api/projects -> 201
+     project=p_022bb8e5-507d-4b89-a9cd-c5b269cfaa1b version=1
+PASS POST preview todos #1 -> 201
+PASS POST preview todos #2 -> 201
+PASS POST preview todos #3 -> 201
+PASS POST preview notes #1 -> 201
+PASS POST preview notes #2 -> 201
+PASS POST /api/projects/:id/publish -> 200
+     slug=OifLWv1rXJfJ2dBm
+PASS POST public todos #1 -> 201
+PASS POST public todos #2 -> 201
+PASS GET /api/projects/:id/data?scope=preview -> 200
+PASS GET /api/projects/:id/data?scope=public -> 200
+     preview: total=5 collections=["notes:2","todos:3"]
+     public : total=2 collections=["todos:2"]
+PASS GET /api/projects/:id/data/todos?scope=preview&limit=100 -> 200
+     todos(preview) rows=3 limit=100
+{"projectId":"p_022bb8e5-507d-4b89-a9cd-c5b269cfaa1b","slug":"OifLWv1rXJfJ2dBm","previewFirstRecordId":"rec_f11614a0-24dc-487b-8081-3a067b98bb79","cookieForBrowser":"atoms_workspace_token=<redacted>"}
+
+## 3. browser probe — 38 checks against the production build
+PASS workspace session cookie planted in the throwaway profile — domain=127.0.0.1
+BASE=http://127.0.0.1:3117 project=p_022bb8e5-507d-4b89-a9cd-c5b269cfaa1b
+PASS workbench loaded with the planted session — v1 · 1 files
+PASS tab bar is Preview | Code | Versions | Data — ["Preview","Code","Versions","Data"]
+PASS Data pane is not mounted before the tab is clicked
+PASS Data tab opened the pane
+PASS preview census shows notes:2 and todos:3 — [{"name":"notes","count":2},{"name":"todos","count":3}]
+PASS §T1-D5 ceilings are the server's (5/500 records, 2/10 collections) — 5/500 records · 2/10 collections
+PASS preview domain is the default
+PASS records render as JSON, not a flattened row — { "body": "second note" }
+PASS todos(local preview) rows are the ones PostgreSQL holds
+PASS the preview domain never shows a public row
+PASS the pane, its collection column and the JSON card all have real geometry — {"pane":{"w":916,"h":762},"aside":{"w":240,"h":715},"json":{"w":634,"h":105},"overflowX":0}
+PASS the Data tab adds no horizontal page overflow — overflowX=0px
+     screenshot E:/Hermes/profiles/backend-exec/cache/scratch/t1-05/shots/01-data-preview-todos.png
+PASS filter narrows to the matching record — 1/3 shown
+PASS public census is its own store (todos:2, notes absent) — [{"name":"todos","count":2}]
+PASS public totals are 2/500 records · 1/10 collections — 2/500 records · 1/10 collections
+PASS public rows are the visitor-written ones
+PASS the public domain never shows a preview row
+PASS the filter was reset by the domain switch
+PASS §T1-D3: no delete control on the public domain
+PASS §T1-D3: no clear control on the public domain
+PASS public domain states it is read-only
+     screenshot E:/Hermes/profiles/backend-exec/cache/scratch/t1-05/shots/02-data-public.png
+PASS single-record delete asked for confirmation first — Delete record rec_f11614a0-24dc-487b-8081-3a067b98bb79 from "todos" (preview)? This cannot be undone.
+PASS single-record delete removed exactly one row — deleted rec_f11614a0-24dc-487b-8081-3a067b98bb79
+PASS the census followed the delete (todos 3 -> 2) — todos=2
+PASS the route toast reports the delete — Deleted rec_f11614a0-24dc-487b-8081-3a067b98bb79 from todos
+     screenshot E:/Hermes/profiles/backend-exec/cache/scratch/t1-05/shots/03-data-after-delete.png
+PASS clear asked for confirmation first — Delete all 2 preview records in "todos"? This cannot be undone.
+PASS clear removed the collection from the census (only notes:2 left) — [{"name":"notes","count":2}]
+PASS totals after clear are 2/500 records · 1/10 collections — 2/500 records · 1/10 collections
+     screenshot E:/Hermes/profiles/backend-exec/cache/scratch/t1-05/shots/04-data-after-clear.png
+PASS refresh returns the same census the server holds — 2/500 records · 1/10 collections
+PASS every rendered form control carries id + name — []
+PASS every rendered form control has a <label for> or aria-label — []
+PASS every DATA request went to /api/projects/:id/data/** (§T1-D6) — []
+PASS the panel never used the visitor API (§T1-D6) — []
+PASS every data response carried Cache-Control: no-store (§T1-D5) — 17 responses — []
+PASS every data request answered 2xx — statuses=[200]
+PASS no 4xx/5xx response besides the browser's own favicon probe — ["404 http://127.0.0.1:3117/favicon.ico"]
+PASS no console error / uncaught exception during the whole run — []
+
+RESULT: ALL PASS
+requests to the data surface: 19 (17 responses observed)
+
+## 4. PostgreSQL truth after the panel's own writes (same project, psql)
+  scope    collection  count
+  preview notes 2
+  public todos 2
