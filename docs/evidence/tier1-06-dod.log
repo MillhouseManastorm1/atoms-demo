@@ -1,0 +1,139 @@
+# T1-06 — Tier 1 Project BaaS full-chain acceptance (production build)
+# at:        2026-12-16T19:30:48.792Z
+# BASE:      http://127.0.0.1:3121
+# DATABASE:  postgresql://postgres@127.0.0.1:55440/atoms_t1_06
+# chrome:    C:/Program Files/Google/Chrome/Application/chrome.exe
+# node:      v22.23.1
+# build id:  hYMpeal4CB5bTN1BuNNWH (the artifact "next start" is serving)
+# run tag:   mxqizqz7
+
+=== HTTP 1. two workspaces, fixture projects, §T1-D6 cross-workspace 404 ===
+PASS  POST /api/bootstrap (workspace A) sets a session — {"status":200,"workspace":"w_8a38c1bf-dd7f-4af0-9ec7-17e939312a15"}
+PASS  POST /api/bootstrap (workspace B) mints a DIFFERENT workspace — {"a":"w_8a38c1bf-dd7f-4af0-9ec7-17e939312a15","b":"w_0a7add65-f808-4773-bb83-252770bdec77"}
+PASS  six fixture projects created through POST /api/projects — {"app":"p_bcf7b128-9a2f-4733-a005-65c94cf9747d","main":"p_ff6b56d1-e458-4c1d-936d-88964656c693","quota":"p_70ecb47c-0bdc-4fa6-b558-7693b0cac112","coll":"p_f08912c6-673e-403b-ac76-f19d1f9115e8","rate":"p_69690555-64e6-4c87-b3d4-e1c5c7cd63a4","remix":"p_4647a78c-5927-49e3-a3e9-3316798283d7"}
+PASS  §T1-D6 workspace B sees A's project as 404 on every verb — {"GET":404,"POST":404,"overview":404,"PATCH":404,"DELETE":404}
+PASS  a same-origin write without a workspace cookie is 401 — {"status":401,"code":"UNAUTHORIZED"}
+
+=== HTTP 2. workspace data API — create / list / overview / patch / delete ===
+PASS  a fresh project reports an empty census with the §T1-D5 limits — {"records":500,"collections":10,"dataBytes":16384,"listLimit":100}
+PASS  POST creates a preview record with 201 — {"status":201,"id":"rec_62eb7ee3-f6c5-4f8b-8896-1e623fecb170","scope":"preview"}
+PASS  GET lists it back (default limit 50, scope preview) — {"limit":50,"rows":1}
+PASS  PATCH merges shallowly (done flips, title kept) — {"done":true,"title":"buy milk"}
+PASS  DELETE removes exactly that row — {"id":"rec_62eb7ee3-f6c5-4f8b-8896-1e623fecb170","collection":"todos"}
+PASS  deleting it twice is 404 — 404
+
+=== HTTP 3. §T1-D5 — 16 KB ceiling, limit clamp ===
+PASS  the probe built a payload of exactly 16384 bytes — 16384
+PASS  and one of exactly 16385 bytes — 16385
+PASS  §T1-D5 exactly 16 KB is accepted (201) — 201
+PASS  §T1-D5 16385 bytes is refused with 400 and the real byte count — {"status":400,"details":{"bytes":16385,"limit":16384}}
+PASS  §T1-D5 limit=1000 is clamped to 100 — 100
+PASS  a non-numeric limit is 400 — 400
+PASS  an invalid collection name is 400 — 400
+
+=== HTTP 4. §T1-D5 — 500 records and 10 collections (both 409) ===
+PASS  the quota fixture starts at 499 preview rows — 499
+PASS  §T1-D5 the 500th record is accepted (201) — 201
+PASS  §T1-D5 the 501st is refused with 409 CONFLICT — {"status":409,"error":{"code":"CONFLICT","message":"This preview data store already holds 500 records (limit 500). Delete some before adding more.","requestId":"0bb240b3-c269-4df9-bb1b-d30d8e0b2fce","details":{"scope":"preview","records":500,"limit":500}}}
+PASS  §T1-D5 the 10th distinct collection is created (201) — 201
+PASS  §T1-D5 an 11th distinct collection is refused with 409 — {"status":409,"error":{"code":"CONFLICT","message":"This preview data store already holds 10 collections (limit 10). Delete one before creating another.","requestId":"95e79fb4-9978-466b-83f3-008fb2f04042","details":{"scope":"preview","collections":10,"limit":10}}}
+PASS  §T1-D5 an existing collection still accepts rows under the collection ceiling — 201
+
+=== HTTP 5. §T1-D6 — same-origin CSRF (403) on both write surfaces ===
+PASS  the API fixture publishes to a slug — {"status":200,"slug":"vZA4S7kGC6RIln6Z"}
+PASS  workspace write: cross-site Origin / cross-site Referer / no headers are all 403 — {"origin":403,"referer":403,"none":403}
+PASS  public write: cross-site Origin and header-less writes are 403 — {"origin":403,"none":403}
+PASS  none of the three forged writes created a row
+
+=== HTTP 6. §T1-D6 — 60 writes/hour per IP (429) ===
+PASS  the first 60 anonymous writes from one IP are accepted — accepted=60
+PASS  §T1-D6 write #61 is refused with 429 RATE_LIMITED — {"at":61,"status":429,"code":"RATE_LIMITED","message":"Too many data write requests from this IP: 60 in the last hour (limit 60)."}
+PASS  the budget only gates writes — a read from the same IP still answers 200 — {"status":200,"rows":60}
+
+=== HTTP 7. §T1-D6 — inactive / unknown slug 404, deleted project 404 ===
+PASS  an unknown slug is 404 on the public data API — 404
+PASS  /p/<unknown-slug> answers 404 — 404
+PASS  the project unpublishes (DELETE …/publish) — 200
+PASS  §T1-D6 an unpublished (offline) slug is 404 for read and write — {"get":404,"post":404}
+
+=== HTTP 8. §T1-D3 — preview and public never mix ===
+PASS  a workspace write lands in preview — preview
+PASS  a visitor write lands in public — public
+PASS  the workbench reads both domains and each shows only its own row — {"preview":[{"domain":"preview"}],"public":[{"domain":"public"}]}
+PASS  §T1-D3 the visitor API never exposes the preview row — [{"domain":"public"}]
+PASS  the workspace API cannot patch or delete a public row (404 both) — {"patch":404,"delete":404}
+PASS  a workspace write that names scope=public is refused (400) — 400
+      DB split for the API fixture: ["preview/bulk=1","preview/notes=1","public/budget=60","public/notes=1"]
+
+=== HTTP 9. §T1-D7 — remix copies the code, never project_records ===
+PASS  a workspace remix creates a project with 201 — {"status":201,"id":"p_d29c05a0-67c3-42ee-9b31-0c2a4fb38d25"}
+PASS  a public remix creates a project with 201 — {"status":201,"id":"p_f4205389-cf9b-4ad2-aad7-39ea04addb6b"}
+PASS  §T1-D7 neither remix carries a single project_records row — {"workspace":{"preview":0,"public":0},"publicRemix":{"preview":0,"public":0},"source":{"preview":1,"public":1}}
+PASS  the source project still holds its own rows — {"preview":1,"public":1}
+
+=== HTTP 10. §T1-D5 — every data response is Cache-Control: no-store ===
+PASS  103 data responses, every one carries Cache-Control: no-store — []
+PASS  the census covers 2xx, 400, 403, 404, 409 and 429 answers alike — [200,201,400,401,403,404,409,429]
+PASS  the fixture workspace session is handed to the browser section — 65 bytes, value not printed (it is a session token)
+PASS  the fixture app is saved as a manual version — {"status":200}
+PASS  the fixture app publishes to a slug for the browser run — {"status":200,"slug":"MBT9ePmw6W03GiLs"}
+      A: Chrome/158.0.8127.108
+      B: Chrome/158.0.8127.108
+
+=== BROWSER 1. incognito A opens the published app (§T1-D1 sandbox) ===
+PASS  the published app booted inside the sandbox — mode=postgres
+PASS  window.atomsDb really exists inside the frame (it is the only way out)
+PASS  a brand-new incognito profile starts with an empty public collection — count=0
+PASS  §T1-D1 the public frame keeps sandbox without allow-same-origin — sandbox="allow-scripts allow-forms allow-modals"
+PASS  §T1-D1 the srcdoc still carries default-src 'none' + connect-src 'none' — {"present":true,"sandbox":"allow-scripts allow-forms allow-modals","connectSrcNone":true,"defaultSrcNone":true,"atomsDbInjected":true}
+PASS  §T1-D1 a direct fetch from the sandbox is blocked by CSP (connect-src 'none') — BLOCKED:TypeError
+
+=== BROWSER 2. A writes through window.atomsDb → real PostgreSQL row ===
+PASS  the note A typed shows up in A’s own list — ["note from incognito A mxqizv6u"]
+PASS  §T1-D1/D6 the HOST page did the write via the public data API (not the frame) — ["POST /api/public/publications/MBT9ePmw6W03GiLs/data/notes"]
+PASS  §T1-D1 the sandboxed frame issued no network request of its own — []
+PASS  §T1-D6 the public surface named no workspace API at all — ["/api/public/publications/MBT9ePmw6W03GiLs/data/notes?limit=50","/api/public/publications/MBT9ePmw6W03GiLs/data/notes","/api/public/publications/MBT9ePmw6W03GiLs/data/notes?limit=50"]
+PASS  the row is really in PostgreSQL with scope=public (§T1-D3) — [{"scope":"public","collection":"notes","data":{"at":"2026-12-16T19:30:54.351Z","text":"note from incognito A mxqizv6u"}}]
+PASS  the preview domain was not touched by the visitor write
+      screenshot docs\evidence\tier1-06-01-public-incognito-a.png
+
+=== BROWSER 3. a SECOND incognito browser on the same /p/<slug> shares the row ===
+PASS  the two browsers are different processes on different ports
+PASS  §DoD incognito B — with no shared cookie or storage — sees the row A wrote — ["note from incognito A mxqizv6u"]
+PASS  B obtained it over the wire from PostgreSQL (GET on the public data API) — ["/api/public/publications/MBT9ePmw6W03GiLs/data/notes?limit=50"]
+      screenshot docs\evidence\tier1-06-02-public-incognito-b-sees-shared-row.png
+PASS  B now reads both rows out of the shared store — ["note from incognito B mxqizw9x","note from incognito A mxqizv6u"]
+PASS  §DoD back in incognito A a reload shows B’s row too — one shared PostgreSQL collection — ["note from incognito B mxqizw9x","note from incognito A mxqizv6u"]
+PASS  PostgreSQL holds exactly those two public rows — [{"at":"2026-12-16T19:30:54.351Z","text":"note from incognito A mxqizv6u"},{"at":"2026-12-16T19:30:55.778Z","text":"note from incognito B mxqizw9x"}]
+
+=== BROWSER 4. workbench preview reads scope=preview only (§T1-D3) ===
+PASS  two preview rows are seeded into the author’s own domain — 2
+PASS  the browser carries the fixture workspace session — {"success":true}
+PASS  the workbench preview also gets window.atomsDb — mode=postgres
+PASS  §T1-D3 the preview domain lists ONLY the author’s preview rows — ["author draft two","author draft one"]
+PASS  §T1-D6 every preview data call went to /api/projects/:id/data/** — ["GET /api/projects/p_bcf7b128-9a2f-4733-a005-65c94cf9747d/data/notes?limit=50"]
+PASS  §T1-D6 the workbench never used the visitor data API — []
+PASS  §T1-D1 the preview frame keeps sandbox without allow-same-origin + strict CSP — {"present":true,"sandbox":"allow-scripts allow-forms allow-modals","connectSrcNone":true,"defaultSrcNone":true,"atomsDbInjected":true}
+PASS  the workbench session wrote nothing into the public domain — 2
+      screenshot docs\evidence\tier1-06-03-preview-domain-isolated.png
+
+=== BROWSER 5. §T1-D2 — the Export ZIP opened offline falls back to localStorage ===
+PASS  the export is workspace-scoped (no cookie → 401) — 401
+PASS  GET /api/projects/:id/export answers 200 application/zip — {"status":200,"contentType":"application/zip","disposition":"attachment; filename=\"t1-06-shared-notes-browser-v2.zip\"","bytes":3000}
+PASS  the archive carries the app’s own files at the root plus README.txt — ["README.txt","app.js","index.html","styles.css"]
+      offline document: file:///E:/Hermes/profiles/backend-exec/cache/scratch/t1-06/export/unzipped/index.html
+PASS  §T1-D2 opened as file:// there is no window.atomsDb — undefined
+PASS  §T1-D2 the app therefore runs its localStorage backend — mode=localStorage
+PASS  §T1-D2 adding a note works offline — ["offline note mxqizygc"]
+PASS  §T1-D2 the note survives a reload out of localStorage — ["offline note mxqizygc"]
+PASS  the offline document makes no network request at all — []
+      screenshot docs\evidence\tier1-06-04-export-zip-offline.png
+PASS  every data response the browsers received carried Cache-Control: no-store — []
+PASS  no console error / uncaught exception in either browser — []
+PASS  both throwaway browsers were closed — A.closed=true B.closed=true
+
+=== SUMMARY ===
+checks passed: 87
+checks failed: 0
+RESULT: ALL PASS
+Finished: 2026-12-16T19:31:02.899Z
