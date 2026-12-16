@@ -1,0 +1,30 @@
+# S15-12c public recheck probe (read-only)
+# at: 2026-12-16T12:48:44Z
+# host: MSYS_NT-10.0-22621 3.6.10-5a1665c8.x86_64 x86_64
+# target: http://119.28.7.15 (production)
+
+=== 1. GET /api/health ===
+--- $ curl -s -o /dev/null -w '%{http_code} %{time_total}' http://119.28.7.15/api/health
+http=200 time_total=2.229045s
+--- $ curl -s http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":0,"tables":5,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":2692,"timestamp":"2026-12-16T12:48:46.707Z","requestId":"f4bfae24-d30d-48c1-8df5-307ea763e3cd"}
+
+=== 2. GET /p/rULEL0TYfvMJ5oEX ===
+--- $ curl -s -o /dev/null -w '%{http_code} %{size_download}' http://119.28.7.15/p/rULEL0TYfvMJ5oEX
+http=200 time_total=0.505276s size=20871
+--- $ curl -s -D - -o /dev/null http://119.28.7.15/p/rULEL0TYfvMJ5oEX   (response headers, first 14)
+HTTP/1.1 200 OK
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Content-Type: text/html; charset=utf-8
+Date: Wed, 16 Dec 2026 12:48:47 GMT
+Link: </_next/static/css/19e47552d328abce.css>; rel=preload; as="style"
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+Via: 1.1 Caddy
+Transfer-Encoding: chunked
+
+
+=== 3. page body sanity (title) ===
+--- $ curl -s http://119.28.7.15/p/rULEL0TYfvMJ5oEX | grep -o '<title>[^<]*</title>'
+<title>Crewboard 2026 — internal talk tracker · Atoms Demo</title>
+
+# finished_at: 2026-12-16T12:48:47Z
