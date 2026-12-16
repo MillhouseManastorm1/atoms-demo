@@ -226,7 +226,7 @@ export default function ChatPane({
         ) : null}
         {chipSet.chips.length > 0 ? (
           <div
-            className="mb-2 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1"
+            className="mb-2 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             data-testid="preset-chips"
           >
             {chipSet.chips.map((suggestion) => (
@@ -462,12 +462,19 @@ function StepRow({ card, onOpenPath }: { card: StepCard; onOpenPath?: (path: str
   const clickable = Boolean(card.path && onOpenPath);
   const content = (
     <>
-      <span className="text-[10px] text-neutral-400">
+      <span className="shrink-0 text-[10px] text-neutral-400">
         {card.kind === 'write' ? '✎' : card.kind === 'version' ? '◆' : card.kind === 'plan' ? '≡' : '·'}
       </span>
-      <span className="truncate text-[11px] text-neutral-700">{card.title}</span>
+      <span
+        className={cx(
+          'text-[11px] text-neutral-700',
+          card.kind === 'plan' ? 'shrink-0 whitespace-nowrap font-medium' : 'truncate',
+        )}
+      >
+        {card.title}
+      </span>
       {card.detail ? (
-        <span className="truncate text-[10px] text-neutral-400">{card.detail}</span>
+        <span className="min-w-0 flex-1 truncate text-[10px] text-neutral-400">{card.detail}</span>
       ) : null}
     </>
   );
@@ -478,12 +485,12 @@ function StepRow({ card, onOpenPath }: { card: StepCard; onOpenPath?: (path: str
         <button
           type="button"
           onClick={() => onOpenPath?.(card.path as string)}
-          className="flex w-full items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-left hover:border-[#4F6BFF]/60"
+          className="flex w-full min-w-0 items-center gap-1.5 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-left hover:border-[#4F6BFF]/60"
         >
           {content}
         </button>
       ) : (
-        <span className="flex items-center gap-1.5 px-2 py-1">{content}</span>
+        <span className="flex min-w-0 items-center gap-1.5 px-2 py-1">{content}</span>
       )}
     </li>
   );

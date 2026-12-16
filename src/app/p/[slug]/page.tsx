@@ -10,11 +10,10 @@ import { getPublicPageSnapshot } from '@/lib/db/publications';
  *
  * Frozen contract, all of it enforced here or one call below:
  *
- *   - `dynamic = 'force-dynamic'`: every request re-reads `publications`, so
- *     switching the live version is visible on the very next refresh instead of
- *     after a cache window. `Cache-Control: no-store` is attached to the route by
- *     `next.config.ts` (`headers()` for `/p/:slug*`), because an App Router page
- *     cannot write its own response headers;
+ *   - `dynamic = 'force-dynamic'` + `revalidate = 0`: every request re-reads
+ *     `publications` directly from PostgreSQL and Next.js emits `Cache-Control`
+ *     with `no-store`, so switching the live version is visible on the very next
+ *     refresh instead of after a cache window;
  *   - only `is_active = true` renders: `getPublicPageSnapshot()` puts the flag in
  *     the WHERE clause and `notFound()` turns a miss into a 404, so a soft
  *     unpublished slug is indistinguishable from one that never existed;

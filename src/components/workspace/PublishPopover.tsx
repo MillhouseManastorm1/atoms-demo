@@ -238,6 +238,8 @@ export default function PublishPopover({
           <label className="mt-3 flex items-center gap-2">
             <span className="text-[11px] font-medium text-neutral-500">Version</span>
             <select
+              id="publish-version-select"
+              name="publish-version-select"
               data-testid="publish-version-select"
               aria-label="Version to publish"
               value={selectedNumber === null ? '' : String(selectedNumber)}

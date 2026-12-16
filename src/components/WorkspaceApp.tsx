@@ -771,6 +771,7 @@ export default function WorkspaceApp() {
           {/* QA P1#7: Delete belongs to a project, so it is not offered on Home. */}
           {detail && view === 'workspace' ? (
             <PublishPopover
+              key={detail.project.id}
               projectId={detail.project.id}
               versions={detail.versions}
               draftVersionNumber={detail.version?.number ?? null}
