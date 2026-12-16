@@ -30,6 +30,12 @@ export const runRateLimitPerHour = (): number => {
   return Number.isFinite(raw) && raw > 0 ? raw : 20;
 };
 
+/** Stage 1.5 §D6 / S15-08: sliding-window public remix budget per IP, one hour wide. */
+export const publicRemixRateLimitPerHour = (): number => {
+  const raw = Number(process.env.PUBLIC_REMIX_RATE_LIMIT_PER_HOUR ?? '20');
+  return Number.isFinite(raw) && raw > 0 ? raw : 20;
+};
+
 /** §7.2 #6: consecutive failed `resolve` attempts before the signature circuit opens. */
 export const resolveFailureThreshold = (): number => {
   const raw = Number(process.env.RESOLVE_FAILURE_THRESHOLD ?? '2');

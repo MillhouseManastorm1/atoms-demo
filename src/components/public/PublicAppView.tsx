@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createBridgeToken, guardBridgeMessage } from '@/lib/preview/bridge-guard';
 import { buildSrcDoc, PREVIEW_SANDBOX } from '@/lib/preview/srcdoc';
 import {
@@ -10,12 +10,14 @@ import {
 } from '@/lib/public/storage';
 
 /**
- * Stage 1.5 §S15-06 — the public app view: a 40px strip and a full-screen
- * sandboxed frame. That is the whole page, on purpose.
+ * Stage 1.5 §S15-06 & §S15-08 — the public app view: a 40px strip and a
+ * full-screen sandboxed frame.
  *
  * Everything the sandbox gets comes from the server-rendered LIVE version
- * snapshot passed in as `files`; this component never fetches anything, so there
- * is no workspace API to mount (and no cookie to spend).
+ * snapshot passed in as `files`; this component makes zero network requests on
+ * mount and never mounts any workspace API. The only interactive network action
+ * is the explicit user-clicked `Remix in Workbench` button, which posts to the
+ * dedicated public endpoint `/api/public/publications/[slug]/remix`.
  *
  * Sandbox + CSP are the ones the workspace preview already uses
  * (`buildSrcDoc` → strict meta CSP as the first `<head>` child, `connect-src
@@ -45,6 +47,8 @@ type BuiltDoc = { srcDoc: string; token: string };
 export default function PublicAppView({ slug, title, versionNumber, files }: PublicAppViewProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [doc, setDoc] = useState<BuiltDoc | null>(null);
+  const [remixing, setRemixing] = useState(false);
+  const [remixError, setRemixError] = useState<string | null>(null);
 
   useEffect(() => {
     const token = createBridgeToken();
@@ -89,6 +93,41 @@ export default function PublicAppView({ slug, title, versionNumber, files }: Pub
     return () => window.removeEventListener('message', onMessage);
   }, [doc, slug]);
 
+  const handleRemix = useCallback(async () => {
+    if (remixing) return;
+    setRemixing(true);
+    setRemixError(null);
+    try {
+      const res = await fetch(`/api/public/publications/${encodeURIComponent(slug)}/remix`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      const payload = (await res.json().catch(() => null)) as {
+        redirectUrl?: unknown;
+        error?: { message?: unknown };
+      } | null;
+      if (!res.ok) {
+        const message =
+          typeof payload?.error?.message === 'string'
+            ? payload.error.message
+            : `Remix failed (${res.status})`;
+        setRemixError(message);
+        setRemixing(false);
+        return;
+      }
+      if (typeof payload?.redirectUrl === 'string' && payload.redirectUrl.startsWith('/?p=')) {
+        window.location.assign(payload.redirectUrl);
+        return;
+      }
+      setRemixError('Unexpected remix response from server.');
+      setRemixing(false);
+    } catch (err) {
+      setRemixError(err instanceof Error ? err.message : 'Network error while remixing.');
+      setRemixing(false);
+    }
+  }, [remixing, slug]);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-white">
       <header
@@ -108,7 +147,32 @@ export default function PublicAppView({ slug, title, versionNumber, files }: Pub
         >
           v{versionNumber}
         </span>
-        <span className="ml-auto shrink-0 text-[11px] text-neutral-400">Built with Atoms Demo</span>
+        <div className="ml-auto flex shrink-0 items-center gap-2.5">
+          {remixError ? (
+            <span
+              role="alert"
+              data-testid="public-remix-error"
+              className="max-w-[18rem] truncate text-[11px] text-red-600"
+              title={remixError}
+            >
+              {remixError}
+            </span>
+          ) : null}
+          <span className="hidden text-[11px] text-neutral-400 sm:inline">
+            Built with Atoms Demo
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              void handleRemix();
+            }}
+            disabled={remixing}
+            data-testid="public-remix-button"
+            className="shrink-0 rounded-full bg-[#4F6BFF] px-3 py-1 text-[11px] font-medium text-white transition hover:bg-[#3D59F0] disabled:opacity-50"
+          >
+            {remixing ? 'Remixing…' : 'Remix in Workbench'}
+          </button>
+        </div>
       </header>
 
       <main className="min-h-0 flex-1">

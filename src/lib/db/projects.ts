@@ -3,8 +3,9 @@ import { computeVersionDiff } from '@/lib/diff';
 import { AppError } from '@/lib/errors';
 import { STARTER_FILES } from '@/lib/seed/fixtures';
 import { getDb } from './client';
+import { MAX_PROJECTS_PER_WORKSPACE } from './limits';
 import { getPublication } from './publications';
-import { messages, projects, versions } from './schema';
+import { messages, projects, publications, versions } from './schema';
 import type {
   ChatMessage,
   MessageRole,
@@ -29,7 +30,7 @@ import type {
  * could hand out a number twice; that code path no longer exists.
  */
 
-export const MAX_PROJECTS_PER_WORKSPACE = 15;
+export { MAX_PROJECTS_PER_WORKSPACE };
 
 type ProjectRow = typeof projects.$inferSelect;
 type VersionRow = typeof versions.$inferSelect;
@@ -230,13 +231,23 @@ export async function createProject(
 
 export async function deleteProject(workspaceId: string, projectId: string): Promise<void> {
   const db = getDb();
-  const deleted = await db
-    .delete(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
-    .returning({ id: projects.id });
-  if (deleted.length === 0) {
-    throw new AppError('NOT_FOUND', 'Project not found in this workspace.');
-  }
+  await db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
+      .limit(1);
+    if (owned.length === 0) {
+      throw new AppError('NOT_FOUND', 'Project not found in this workspace.');
+    }
+    // Remove any publication row explicitly before deleting the project so deletion
+    // never depends on PostgreSQL's cascade-trigger firing order against the
+    // composite FK `(project_id, live_version_id) ON DELETE RESTRICT` (S15-04 note).
+    await tx.delete(publications).where(eq(publications.projectId, projectId));
+    await tx
+      .delete(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
+  });
 }
 
 /**

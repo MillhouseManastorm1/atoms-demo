@@ -76,13 +76,29 @@ describe('public storage is isolated from the author preview bucket', () => {
 });
 
 describe('the public page mounts no workspace API', () => {
-  it('makes no request to /api/* and imports no workspace client', () => {
-    for (const path of Object.values(PUBLIC_FILES)) {
+  it('page and storage modules make no request to /api/* at all', () => {
+    for (const path of [PUBLIC_FILES.page, PUBLIC_FILES.storage]) {
       const text = source(path);
       expect(text).not.toContain('/api/');
       expect(text).not.toContain('@/lib/client/api');
       expect(text).not.toContain('WorkspaceApp');
       expect(text).not.toMatch(/\bfetch\s*\(/);
+    }
+  });
+
+  it('public view imports no workspace client and calls only the public remix endpoint', () => {
+    const view = source(PUBLIC_FILES.view);
+    expect(view).not.toContain('@/lib/client/api');
+    expect(view).not.toContain('WorkspaceApp');
+    expect(view).not.toContain('/api/projects');
+    expect(view).not.toContain('/api/bootstrap');
+    expect(view).not.toContain('/api/health');
+
+    // Every `/api/...` literal in PublicAppView must be the public remix endpoint (§S15-08).
+    const apiMentions = view.match(/\/api\/[a-zA-Z0-9_/${}()[\].-]+/g) ?? [];
+    expect(apiMentions.length).toBeGreaterThan(0);
+    for (const mention of apiMentions) {
+      expect(mention).toMatch(/^\/api\/public\/publications\//);
     }
   });
 

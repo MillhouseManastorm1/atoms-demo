@@ -3,6 +3,7 @@ import {
   globalDailyTokenLimit,
   globalMaxConcurrentRuns,
   isGlobalLlmEnabled,
+  publicRemixRateLimitPerHour,
   resolveFailureThreshold,
   runRateLimitPerHour,
 } from '@/lib/env';
@@ -230,3 +231,173 @@ export class RuntimeGuard {
 
 /** Process-wide guard used by the run route. */
 export const runtimeGuard = new RuntimeGuard();
+
+/* -------------------------------------------------------------------------- */
+/* Stage 1.5 §D6 / S15-08: Public Remix CSRF + IP Rate Limiter                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Extract the best available client IP from reverse-proxy headers.
+ * Behind Caddy (`Caddyfile`), `x-forwarded-for` carries the real visitor IP.
+ */
+export function extractClientIp(req: Request): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first && first.length > 0) return first;
+  }
+  const real = req.headers.get('x-real-ip');
+  if (real && real.trim().length > 0) return real.trim();
+  return 'unknown';
+}
+
+function parseOrigin(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.toLowerCase() === 'null') return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function expectedRequestOrigin(req: Request): string | null {
+  const reqUrl = (() => {
+    try {
+      return new URL(req.url);
+    } catch {
+      return null;
+    }
+  })();
+
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  const proto =
+    forwardedProto === 'http' || forwardedProto === 'https'
+      ? forwardedProto
+      : reqUrl
+        ? reqUrl.protocol.replace(/:$/, '').toLowerCase()
+        : '';
+
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.headers.get('host')?.trim() || reqUrl?.host || '';
+
+  if (!proto || !host) return null;
+  return parseOrigin(`${proto}://${host}`);
+}
+
+export type SameOriginCheck = { ok: true; origin: string } | { ok: false; reason: string };
+
+/**
+ * Same-origin CSRF check for anonymous state-changing endpoints (§D6).
+ *
+ * Checks `Origin` first; falls back to `Referer` only when `Origin` is absent.
+ * Requests with neither header, with `Origin: null` (e.g. sandboxed iframe), or
+ * with a mismatched origin are rejected.
+ */
+export function verifySameOrigin(req: Request): SameOriginCheck {
+  const expected = expectedRequestOrigin(req);
+  if (!expected) {
+    return { ok: false, reason: 'could not determine target request origin' };
+  }
+
+  const originHeader = req.headers.get('origin');
+  if (originHeader !== null && originHeader.trim().length > 0) {
+    const actual = parseOrigin(originHeader);
+    if (!actual) {
+      return { ok: false, reason: 'invalid or opaque Origin header' };
+    }
+    if (actual !== expected) {
+      return { ok: false, reason: `cross-origin Origin header (${actual} !== ${expected})` };
+    }
+    return { ok: true, origin: actual };
+  }
+
+  const refererHeader = req.headers.get('referer');
+  if (refererHeader !== null && refererHeader.trim().length > 0) {
+    const actual = parseOrigin(refererHeader);
+    if (!actual) {
+      return { ok: false, reason: 'invalid Referer header' };
+    }
+    if (actual !== expected) {
+      return { ok: false, reason: `cross-origin Referer header (${actual} !== ${expected})` };
+    }
+    return { ok: true, origin: actual };
+  }
+
+  return { ok: false, reason: 'missing Origin and Referer headers' };
+}
+
+/** Throws `403 FORBIDDEN` when the request fails the same-origin CSRF check. */
+export function assertSameOrigin(req: Request): void {
+  const check = verifySameOrigin(req);
+  if (!check.ok) {
+    throw new AppError(
+      'FORBIDDEN',
+      `Cross-site request rejected: ${check.reason}.`,
+    );
+  }
+}
+
+export type IpRateLimiterConfig = {
+  limitPerHour: () => number;
+  now: () => number;
+};
+
+/**
+ * Synchronous sliding-window per-IP rate limiter (1-hour window).
+ *
+ * Used by anonymous public write endpoints (`POST /api/public/publications/[slug]/remix`,
+ * frozen contract §D6: 20 requests/hour per IP).
+ */
+export class SlidingWindowIpLimiter {
+  private readonly config: IpRateLimiterConfig;
+  private readonly buckets = new Map<string, number[]>();
+
+  constructor(config: Partial<IpRateLimiterConfig> = {}) {
+    this.config = {
+      limitPerHour: config.limitPerHour ?? publicRemixRateLimitPerHour,
+      now: config.now ?? (() => Date.now()),
+    };
+  }
+
+  /** Consumes one slot for `ip` or throws `429 RATE_LIMITED`. */
+  consume(ip: string): void {
+    const key = ip.trim() || 'unknown';
+    const now = this.config.now();
+    const existing = this.buckets.get(key) ?? [];
+    const fresh = existing.filter((timestamp) => now - timestamp < HOUR_MS);
+    const limit = this.config.limitPerHour();
+    if (fresh.length >= limit) {
+      this.buckets.set(key, fresh);
+      throw new AppError(
+        'RATE_LIMITED',
+        `Too many remix requests from this IP: ${fresh.length} in the last hour (limit ${limit}).`,
+      );
+    }
+    fresh.push(now);
+    this.buckets.set(key, fresh);
+  }
+
+  /** Number of active hits for one IP inside the current 1-hour window. */
+  count(ip: string): number {
+    const key = ip.trim() || 'unknown';
+    const now = this.config.now();
+    const existing = this.buckets.get(key) ?? [];
+    const fresh = existing.filter((timestamp) => now - timestamp < HOUR_MS);
+    if (fresh.length === 0) this.buckets.delete(key);
+    else if (fresh.length !== existing.length) this.buckets.set(key, fresh);
+    return fresh.length;
+  }
+
+  /** Test hook: clear every IP bucket. */
+  reset(): void {
+    this.buckets.clear();
+  }
+}
+
+/** Process-wide public remix IP limiter (20/hour per IP, §D6). */
+export const publicRemixGuard = new SlidingWindowIpLimiter({
+  limitPerHour: publicRemixRateLimitPerHour,
+});

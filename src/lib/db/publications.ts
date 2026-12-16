@@ -1,10 +1,12 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
+import { generateWorkspaceToken, hashToken } from '@/lib/auth/workspace';
 import { AppError } from '@/lib/errors';
 import { isPublicSlug } from '@/lib/public/storage';
 import type { PublicationSummary } from '@/lib/types';
 import { getDb } from './client';
-import { projects, publications, versions } from './schema';
+import { MAX_PROJECTS_PER_WORKSPACE } from './limits';
+import { projects, publications, versions, workspaces } from './schema';
 
 /**
  * Stage 1.5 §S15-05 — Publish / Update / Unpublish (blueprint §3.2, plan A2).
@@ -385,5 +387,152 @@ export async function unpublishProject(
     }
 
     return toPublicationSummary(row, live.number);
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stage 1.5 §S15-08: Public Remix (dual-branch workspace + quota + isolation)*/
+/* -------------------------------------------------------------------------- */
+
+const REMIX_TITLE_MAX_LEN = 120;
+const REMIX_TITLE_SUFFIX = ' (remix)';
+
+/** Format `<title> (remix)` within the 120-char project title budget. */
+export function formatRemixTitle(sourceTitle: string): string {
+  const trimmed = sourceTitle.trim() || 'Untitled App';
+  const maxBase = REMIX_TITLE_MAX_LEN - REMIX_TITLE_SUFFIX.length;
+  const base = trimmed.length > maxBase ? trimmed.slice(0, maxBase).trimEnd() : trimmed;
+  return `${base}${REMIX_TITLE_SUFFIX}`;
+}
+
+export type PublicRemixResult = {
+  projectId: string;
+  redirectUrl: string;
+  workspaceId: string;
+  /** Present ONLY when a brand-new anonymous workspace was created for this remix. */
+  issuedToken: string | null;
+};
+
+/**
+ * POST /api/public/publications/[slug]/remix (§D6 / S15-08).
+ *
+ * Security & isolation guarantees enforced here:
+ *   1. only `is_active = true` publications can be remixed (inactive/unknown -> 404);
+ *   2. deep-copies ONLY `live_version_id`'s `files_json` — never reads the author's
+ *      messages, token, draft `current_version_id`, or private workspace;
+ *   3. dual-branch workspace handling:
+ *        - valid existing workspace -> lock workspace row, reuse it;
+ *        - missing/unknown workspace -> mint a fresh 32-byte token & workspace;
+ *   4. enforces `MAX_PROJECTS_PER_WORKSPACE = 15` under the workspace lock (`409 CONFLICT`);
+ *   5. creates an independent project (`source: 'remix'`, title `... (remix)`,
+ *      `remixOfProjectId`, zero messages) inside a single transaction.
+ */
+export async function remixPublicPublication(
+  slug: string,
+  options: { existingWorkspaceId: string | null },
+): Promise<PublicRemixResult> {
+  if (!isPublicSlug(slug)) {
+    throw new AppError('NOT_FOUND', 'Published app not found.');
+  }
+
+  const db = getDb();
+
+  return db.transaction(async (tx) => {
+    const pubRows = await tx
+      .select({
+        projectId: publications.projectId,
+        slug: publications.slug,
+        title: publications.title,
+        liveVersionId: publications.liveVersionId,
+        versionNumber: versions.number,
+        files: versions.filesJson,
+      })
+      .from(publications)
+      .innerJoin(
+        versions,
+        and(eq(versions.id, publications.liveVersionId), eq(versions.projectId, publications.projectId)),
+      )
+      .where(and(eq(publications.slug, slug), eq(publications.isActive, true)))
+      .limit(1);
+
+    const pub = pubRows[0];
+    if (!pub) {
+      throw new AppError('NOT_FOUND', 'Published app not found.');
+    }
+
+    let workspaceId: string | null = null;
+    let issuedToken: string | null = null;
+
+    if (options.existingWorkspaceId) {
+      const lockedWorkspace = (await tx.execute(
+        sql`SELECT id FROM workspaces WHERE id = ${options.existingWorkspaceId} FOR UPDATE`,
+      )) as unknown as { id: string }[];
+      workspaceId = lockedWorkspace[0]?.id ?? null;
+    }
+
+    if (!workspaceId) {
+      issuedToken = generateWorkspaceToken();
+      const tokenHash = hashToken(issuedToken);
+      const newWorkspaceId = `w_${randomUUID()}`;
+      const inserted = await tx
+        .insert(workspaces)
+        .values({ id: newWorkspaceId, tokenHash })
+        .returning({ id: workspaces.id });
+      workspaceId = inserted[0]?.id ?? null;
+      if (!workspaceId) {
+        throw new AppError('INTERNAL', 'Could not create a workspace for this remix.');
+      }
+    }
+
+    const countRows = (await tx.execute(
+      sql`SELECT count(*)::int AS n FROM projects WHERE workspace_id = ${workspaceId}`,
+    )) as unknown as { n: number }[];
+    const existingCount = Number(countRows[0]?.n ?? 0);
+    if (existingCount >= MAX_PROJECTS_PER_WORKSPACE) {
+      throw new AppError(
+        'CONFLICT',
+        `This workspace already holds the maximum of ${MAX_PROJECTS_PER_WORKSPACE} projects. Delete one first.`,
+      );
+    }
+
+    // Explicit deep copy of the live snapshot file map (no shared references).
+    const clonedFiles: Record<string, string> = {};
+    for (const [path, content] of Object.entries(pub.files)) {
+      if (typeof content === 'string') clonedFiles[path] = content;
+    }
+
+    const remixId = `p_${randomUUID()}`;
+    const remixVersionId = `${remixId}__v1`;
+    const title = formatRemixTitle(pub.title);
+    const label = `Remix of Version ${pub.versionNumber}`;
+
+    await tx.insert(projects).values({
+      id: remixId,
+      workspaceId,
+      seedKey: null,
+      title,
+      mode: 'engineer',
+      currentVersionId: remixVersionId,
+      remixOfProjectId: pub.projectId,
+    });
+
+    await tx.insert(versions).values({
+      id: remixVersionId,
+      projectId: remixId,
+      number: 1,
+      source: 'remix',
+      label,
+      prompt: '',
+      filesJson: clonedFiles,
+      summaryJson: { added: Object.keys(clonedFiles), modified: [], removed: [] },
+    });
+
+    // Zero messages by contract: never carry the author's conversation.
+    return {
+      projectId: remixId,
+      redirectUrl: `/?p=${remixId}`,
+      workspaceId,
+      issuedToken,
+    };
   });
 }

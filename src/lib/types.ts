@@ -84,6 +84,12 @@ export type PublishResponse = {
   publication: PublicationSummary;
 };
 
+/** `POST /api/public/publications/:slug/remix` body (§S15-08). */
+export type PublicRemixResponse = {
+  projectId: string;
+  redirectUrl: string;
+};
+
 export type ProjectDetail = {
   project: ProjectSummary;
   version: VersionSummary | null;
