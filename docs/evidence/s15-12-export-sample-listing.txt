@@ -1,0 +1,5 @@
+ARCHITECTURE.md
+README.txt
+app.js
+index.html
+styles.css

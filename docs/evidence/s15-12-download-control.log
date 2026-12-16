@@ -1,0 +1,5 @@
+# S15-12 — control download probe (no app code involved)
+# at: 2026-12-16T19:13:39+07:00
+# a 26-byte text/plain blob created by the page itself; same Chrome flags as the acceptance run
+control download events: [{"ev":"begin","filename":"s1512-control.txt"},{"ev":"progress","state":"inProgress","received":0},{"ev":"progress","state":"inProgress","received":26},{"ev":"progress","state":"inProgress","received":26},{"ev":"progress","state":"inProgress","received":26}]
+control download dir: []

@@ -38,7 +38,7 @@ the conversation and every version.
 | Layer | Choice | Why |
 |---|---|---|
 | App | Next.js 15 (App Router, `output: 'standalone'`), React 19, TypeScript, Tailwind | one process serves UI + API + streaming; standalone output keeps the image small |
-| Data | PostgreSQL 16 + Drizzle ORM — 4 tables (`workspaces` / `projects` / `versions` / `messages`), JSONB file snapshots | the version chain has to be atomic, which means a transaction, which means a real database |
+| Data | PostgreSQL 16 + Drizzle ORM — 5 tables (`workspaces` / `projects` / `versions` / `messages` / `publications`), JSONB file snapshots | the version chain has to be atomic, which means a transaction, which means a real database |
 | Streaming | NDJSON over `fetch` — no WebSocket, no SSE library | works through any proxy; one line is one event; a 15 s heartbeat stops intermediaries from idling the stream out |
 | Model | any OpenAI-compatible endpoint behind an `AgentRuntime` interface | `mock` for deterministic dev, `direct` for the live model, `external` reserved for an agent server |
 | Preview | `iframe srcDoc`, strict CSP, per-render bridge token, proxied storage | no per-run container and zero cold start, while the preview still cannot reach the parent page or the network |
@@ -57,7 +57,7 @@ runtime mode and the guardrails currently in force:
 
 ```json
 {"status":"ok","mode":"live","agentRuntime":"direct","mockLlm":false,
- "db":{"ok":true,"tables":4},
+ "db":{"ok":true,"tables":5},
  "guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000}}
 ```
 
@@ -115,6 +115,15 @@ Five decisions carry most of the weight:
   synchronous `acquire()`, so "look then take" cannot interleave; the lease is
   released in a `finally`, which is what keeps the counters honest when a run is
   stopped or times out.
+- **Publishing is a pointer, not a copy.** `publications` holds `(slug,
+  live_version_id, is_active)`; `/p/[slug]` is `force-dynamic` and reads only the
+  pinned version, so a draft the author keeps editing never leaks into the public
+  page and switching Live is visible on the very next refresh with no cache
+  window. The public page mounts the same sandboxed frame as the workspace preview
+  but a *separate* storage namespace (`atoms_public_storage:<slug>`), and its only
+  network action is the user-clicked `Remix in Workbench`, which posts to
+  `/api/public/publications/[slug]/remix` (CSRF token, 20/h per IP, 15-project
+  cap). Two slugs can therefore never share interactive state.
 
 ## Module map
 
@@ -127,6 +136,11 @@ Five decisions carry most of the weight:
 | Guard: six admission gates + leases | `src/lib/runtime/guard.ts` |
 | Append-only versions: manual save, AI commit, restore, remix | `src/lib/db/projects.ts`, `src/app/api/projects/[id]/versions/**` |
 | Sandboxed preview (CSP, bridge, storage proxy, error capture, element picking) | `src/lib/preview/`, `src/components/workspace/PreviewPane.tsx` |
+| `ARCHITECTURE.md` project memory (root-only, 8 KB budget, injected whole and first on every turn, never inlined into the preview) | `src/lib/files.ts`, `src/lib/runtime/context.ts`, `src/lib/runtime/prompts.ts` |
+| Publish / update / unpublish with slug reuse and a soft offline flag (`SELECT … FOR UPDATE`) | `src/app/api/projects/[id]/publish/route.ts`, `src/lib/db/publications.ts` |
+| Public page `/p/[slug]` — force-dynamic, strict CSP, own storage namespace, no workspace API | `src/app/p/[slug]/page.tsx`, `src/components/public/PublicAppView.tsx` |
+| Public `Remix in Workbench` (CSRF, 20/h per IP, dual-branch workspace reuse, 15-project cap) | `src/app/api/public/publications/[slug]/remix/route.ts` |
+| `↓ Export Project` — source ZIP built with fflate, ASCII `Content-Disposition`, path-traversal guard | `src/app/api/projects/[id]/export/route.ts`, `src/lib/export/` |
 | Workbench UI (38 / 62 split, chat + activity + version cards, Preview / Code / Versions) | `src/components/` |
 | Evidence harnesses (REST gates, browser gates, guard gates, audit, QA) | `scripts/` |
 
@@ -134,13 +148,15 @@ Five decisions carry most of the weight:
 
 ```bash
 npm run typecheck                 # tsc --noEmit
-npm test                          # 111 unit cases: parser, VFS merge, srcDoc/CSP, guard, seed, diff,
-                                  #   retry, and the M6 view-model / streaming / chip rules
+npm test                          # 235 unit cases passed, 4 skipped (`vitest run`);
+                                  #   with DATABASE_URL the 4 DB-integration cases run too: 239 passed
 node scripts/m5-audit.mjs         # full-history secret audit → docs/evidence/m5-secret-audit.log
 node scripts/m5-guards.mjs --database-url <throwaway db>   # six admission gates over real HTTP
 node scripts/m5-qa.mjs --phase isolate|flow|mobile          # incognito isolation, 45 s path, mobile profile
 node scripts/m6-qa.mjs --phase first-paint|crash-lab|home-team   # M6 retest points, real browser
 node scripts/m6-public-probe.mjs  # the public URL: health, streamed deltas, persisted suggestions
+node scripts/s15-12-acceptance.mjs --out docs/evidence/s15-12-acceptance.log \
+     --shots docs/evidence        # the publish loop end to end on the live deployment
 ```
 
 `docs/evidence/` keeps the raw output of those runs plus the per-milestone
@@ -166,9 +182,11 @@ bubble and the run card disappear the moment the committed transcript is re-read
 ## Boundaries
 
 Deliberately **not** built: real per-run containers, arbitrary `npm install`,
-backend/BaaS hosting, multi-user login and billing, GitHub two-way sync, ZIP export
-and public read-only links, and a pixel-exact clone of the reference product's
-visual editor (a chip-style "edit the selected element" ships instead).
+backend/BaaS hosting, multi-user login and billing, GitHub two-way sync, and a
+pixel-exact clone of the reference product's visual editor (a chip-style "edit the
+selected element" ships instead). Publishing is a read-only link plus a remix
+hand-off — there is no custom domain, no password on a published app and no
+analytics behind it.
 
 The seam for the real thing is already there: `AgentRuntime` for the execution
 substrate, `src/lib/preview/` for the sandbox, `guard.ts` for cost control.
