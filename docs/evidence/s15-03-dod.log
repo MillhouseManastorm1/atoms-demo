@@ -1,0 +1,25 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mputs the memory file first and verbatim when the project fits the budget
+ [32m✓[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mkeeps the memory file complete and pinned when the project VFS is over 40KB
+ [32m✓[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mtreats a nested memory file as an ordinary project file
+ [32m✓[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mleaves a project without a memory file exactly as it was
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts[2m > [22mAlex system prompt — memory file protocol[2m > [22mstates how and when to maintain ARCHITECTURE.md in team mode
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts[2m > [22mAlex system prompt — memory file protocol[2m > [22mstates how and when to maintain ARCHITECTURE.md in engineer mode
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts[2m > [22mAlex system prompt — memory file protocol[2m > [22mkeeps the four sections and the line budget at the contract values
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts[2m > [22mAlex system prompt — memory file protocol[2m > [22mdoes not change the user turn: the tag reminder still closes the prompt
+ [32m✓[39m src/lib/runtime/__tests__/prompt-memory.test.ts[2m > [22mAlex system prompt — memory file protocol[2m > [22mopens the user turn file section with the memory file
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mships the memory file on the snapshot the workspace opens on
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mpasses the manual-save validator and the memory-file budgets
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22muses exactly the four fixed sections, in order
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mcarries real notes about the showcase, not a placeholder
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mkeeps the memory file out of the earlier snapshots and out of crash-lab
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mleaves the generated snapshot module untouched
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m   Start at [22m 12:29:01
+[2m   Duration [22m 1.18s[2m (transform 281ms, setup 0ms, collect 805ms, tests 40ms, environment 1ms, prepare 731ms)[22m
+

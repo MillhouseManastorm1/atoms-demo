@@ -1,3 +1,4 @@
+import { ARCHITECTURE_FILE } from '@/lib/files';
 import type { ChatMessage, VersionSummary } from '@/lib/types';
 
 /**
@@ -12,6 +13,12 @@ import type { ChatMessage, VersionSummary } from '@/lib/types';
  *
  * The conversation is trimmed the same way: the last six messages verbatim,
  * anything older collapses into the version milestones it produced.
+ *
+ * The root `ARCHITECTURE.md` is outside all of that (S15-03): it is Alex's own
+ * memory of the project, so it is injected **whole and first**, in `full` and in
+ * `compressed` mode alike. A summarised memory file is worse than no memory file
+ * (the headings survive, the actual constraint disappears) and a memory file
+ * buried under 40KB of source is ignored by small models — hence the pin.
  */
 
 export const VFS_FULL_TEXT_BUDGET = 40 * 1024;
@@ -32,6 +39,8 @@ export type ContextStats = {
   mode: 'full' | 'compressed';
   fullTextPaths: string[];
   summarisedPaths: string[];
+  /** True when the root ARCHITECTURE.md exists and took the pinned top slot. */
+  memoryPinned: boolean;
   messagesIncluded: number;
   messagesCompressed: number;
 };
@@ -140,25 +149,37 @@ function formatVersionMilestones(versions: VersionSummary[]): string {
 /**
  * Builds the two prompt sections. `focusPaths` are kept verbatim even in
  * compressed mode; `index.html` always is, because it is the entry point the
- * model must never break.
+ * model must never break. The root `ARCHITECTURE.md` is always verbatim *and*
+ * first, in both modes (see the note at the top of this module).
  */
 export function buildContext(input: ContextInput): ContextBundle {
   const entries = Object.entries(input.files);
   const totalBytes = entries.reduce((sum, [path, content]) => sum + bytes(path) + bytes(content), 0);
   const focus = new Set(input.focusPaths ?? []);
 
+  // Pulled out of the budget loop on purpose: the memory file has its own 8KB
+  // hard cap (lib/files.ts), so it can never be the reason a prompt explodes,
+  // and it must never be the thing that degrades to a one-line summary.
+  const memoryContent = input.files[ARCHITECTURE_FILE];
+  const hasMemory = typeof memoryContent === 'string';
+  const projectEntries = hasMemory ? entries.filter(([path]) => path !== ARCHITECTURE_FILE) : entries;
+
   const fullTextPaths: string[] = [];
   const summarisedPaths: string[] = [];
+  if (hasMemory) fullTextPaths.push(ARCHITECTURE_FILE);
 
   let filesSection: string;
   const mode: 'full' | 'compressed' = totalBytes <= VFS_FULL_TEXT_BUDGET ? 'full' : 'compressed';
 
   if (mode === 'full') {
-    for (const [path] of entries) fullTextPaths.push(path);
-    filesSection = entries.map(([path, content]) => formatFileBlock(path, content)).join('\n\n');
+    for (const [path] of projectEntries) fullTextPaths.push(path);
+    const blocks = hasMemory ? [formatFileBlock(ARCHITECTURE_FILE, memoryContent)] : [];
+    blocks.push(...projectEntries.map(([path, content]) => formatFileBlock(path, content)));
+    filesSection = blocks.join('\n\n');
   } else {
     const blocks: string[] = [];
-    for (const [path, content] of entries) {
+    if (hasMemory) blocks.push(formatFileBlock(ARCHITECTURE_FILE, memoryContent));
+    for (const [path, content] of projectEntries) {
       const keepFull = path === 'index.html' || focus.has(path);
       if (keepFull) {
         fullTextPaths.push(path);
@@ -198,6 +219,7 @@ export function buildContext(input: ContextInput): ContextBundle {
       mode,
       fullTextPaths,
       summarisedPaths,
+      memoryPinned: hasMemory,
       messagesIncluded: recent.length,
       messagesCompressed: older.length,
     },

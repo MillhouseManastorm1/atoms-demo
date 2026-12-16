@@ -1,3 +1,4 @@
+import { ARCHITECTURE_FILE } from '@/lib/files';
 import type { AgentRunInput } from './types';
 import type { ContextBundle } from './context';
 
@@ -36,6 +37,30 @@ const PROJECT_LIMITS = `Hard limits enforced by the server after your output is 
 - relative paths only: no "..", no absolute paths, no backslashes
 - index.html must exist and must not be empty
 - no external network requests, no external assets, no CDN links: the preview runs inside a sandboxed iframe with a strict CSP`;
+
+/**
+ * The root ARCHITECTURE.md is Alex's memory of this project across turns
+ * (§2 S15-03). The four headings are a contract rather than a suggestion: the
+ * showcase seed ships the same four, and the file is re-read on every turn, so
+ * it has to stay small, stable and free of history.
+ */
+export const MEMORY_MAX_LINES = 40;
+
+export const MEMORY_SECTIONS = [
+  '## Stack',
+  '## Architecture',
+  '## Constraints',
+  '## Decisions',
+] as const;
+
+const MEMORY_PROTOCOL = `${ARCHITECTURE_FILE} — your own memory of this project, written for your later turns:
+- Read it first. It is always sent to you whole and at the top of the file section, whatever the project size: it is the standing truth about this project, so do not re-derive what it already states.
+- Re-emit it ONLY when this turn changes the architecture, a constraint or a decision. A styling tweak, a copy change or a chat answer is not a reason to touch it: leave it out of your answer and the stored file stays as it is.
+- Never overwrite it wholesale. Human edits are authoritative: a line a person wrote or reworded stays, and you edit around it. Only the sections this change actually affects may be rewritten.
+- Keep it at ${MEMORY_MAX_LINES} lines or fewer, with exactly these four sections in this order and no prose outside them:
+${MEMORY_SECTIONS.join('\n')}
+- One bullet per line, present tense, what is true now: where state lives, which file owns what, the palette and layout rules, the decisions later turns must not silently reverse. Delete stale lines instead of appending to them — this is not a changelog.
+- When you do change it, emit the complete file in one <atoms_file path="${ARCHITECTURE_FILE}"> block, like any other file.`;
 
 export const MIKE_ROLE = `You are Mike, the Team Leader of a two-agent web-app builder.
 You are decisive and concrete. You never write code yourself.`;
@@ -87,7 +112,9 @@ ${modeLine}
 
 ${TAG_PROTOCOL}
 
-${PROJECT_LIMITS}`;
+${PROJECT_LIMITS}
+
+${MEMORY_PROTOCOL}`;
 }
 
 function filesAndConversation(context: ContextBundle): string {

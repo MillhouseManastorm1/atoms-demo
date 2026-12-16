@@ -1,0 +1,174 @@
+# RED CONTROL - context.ts reverted to HEAD (b502605), new tests unchanged
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [31m×[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mputs the memory file first and verbatim when the project fits the budget
+[31m   → expected false to be true // Object.is equality[39m
+ [31m×[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mkeeps the memory file complete and pinned when the project VFS is over 40KB
+[31m   → expected [ 'index.html' ] to include 'ARCHITECTURE.md'[39m
+ [31m×[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mtreats a nested memory file as an ordinary project file
+[31m   → expected undefined to be false // Object.is equality[39m
+ [31m×[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mleaves a project without a memory file exactly as it was
+[31m   → expected undefined to be false // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 4 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mputs the memory file first and verbatim when the project fits the budget
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/lib/runtime/__tests__/context-memory.test.ts:[2m71:87[22m[39m
+    [90m 69| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mfullTextPaths)[33m.[39m[34mtoContain[39m([33mARCHITECTURE_FILE[39m)[33m;[39m
+    [90m 70| [39m    [90m// First block of the file section, and the whole body — not a sum[39m…
+    [90m 71| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection[33m.[39m[34mstartsWith[39m([32m`--- [39m[36m${[39m[33mARCHITECTURE_FILE[39m[36m}[39m[32m --[39m…
+    [90m   | [39m                                                                                      [31m^[39m
+    [90m 72| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection)[33m.[39m[34mtoContain[39m([32m'MEMORY_MARKER_STACK'[39m)[33m;[39m
+    [90m 73| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection)[33m.[39m[34mtoContain[39m([32m'MEMORY_MARKER_DECISION'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mkeeps the memory file complete and pinned when the project VFS is over 40KB
+[31m[1mAssertionError[22m: expected [ 'index.html' ] to include 'ARCHITECTURE.md'[39m
+[36m [2m❯[22m src/lib/runtime/__tests__/context-memory.test.ts:[2m88:40[22m[39m
+    [90m 86| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mmode)[33m.[39m[34mtoBe[39m([32m'compressed'[39m)[33m;[39m
+    [90m 87| [39m    [90m// …and the memory file is still there, whole, at the top.[39m
+    [90m 88| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mfullTextPaths)[33m.[39m[34mtoContain[39m([33mARCHITECTURE_FILE[39m)[33m;[39m
+    [90m   | [39m                                       [31m^[39m
+    [90m 89| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39msummarisedPaths)[33m.[39mnot[33m.[39m[34mtoContain[39m([33mARCHITECTURE_FI[39m…
+    [90m 90| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection[33m.[39m[34mstartsWith[39m([32m`--- [39m[36m${[39m[33mARCHITECTURE_FILE[39m[36m}[39m[32m --[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mtreats a nested memory file as an ordinary project file
+[31m[1mAssertionError[22m: expected undefined to be false // Object.is equality[39m
+
+[32m- Expected:[39m 
+false
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/lib/runtime/__tests__/context-memory.test.ts:[2m117:39[22m[39m
+    [90m115| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39msummarisedPaths)[33m.[39m[34mtoContain[39m([32m'docs/ARCHITECTURE.[39m…
+    [90m116| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'MEMORY_MARKER_STACK'[39m)[33m;[39m
+    [90m117| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mmemoryPinned)[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m   | [39m                                      [31m^[39m
+    [90m118| [39m  })[33m;[39m
+    [90m119| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/runtime/__tests__/context-memory.test.ts[2m > [22mbuildContext — pinned memory file[2m > [22mleaves a project without a memory file exactly as it was
+[31m[1mAssertionError[22m: expected undefined to be false // Object.is equality[39m
+
+[32m- Expected:[39m 
+false
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/lib/runtime/__tests__/context-memory.test.ts:[2m126:39[22m[39m
+    [90m124| [39m    [34mexpect[39m(bundle[33m.[39mfilesSection[33m.[39m[34mstartsWith[39m([32m'--- index.html ---\n'[39m))[33m.[39m[34mtoB[39m…
+    [90m125| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mfullTextPaths[33m.[39m[34msort[39m())[33m.[39m[34mtoEqual[39m([[32m'app.js'[39m[33m,[39m [32m'inde[39m…
+    [90m126| [39m    [34mexpect[39m(bundle[33m.[39mstats[33m.[39mmemoryPinned)[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m   | [39m                                      [31m^[39m
+    [90m127| [39m  })[33m;[39m
+    [90m128| [39m})[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[90m (4)[39m
+[2m   Start at [22m 12:28:13
+[2m   Duration [22m 1.14s[2m (transform 97ms, setup 0ms, collect 167ms, tests 18ms, environment 0ms, prepare 214ms)[22m
+
+# RED CONTROL - fixtures.ts reverted to HEAD (b502605), new tests unchanged
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [31m×[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mships the memory file on the snapshot the workspace opens on
+[31m   → expected [ Array(3) ] to deeply equal [ 'ARCHITECTURE.md', 'app.js', …(2) ][39m
+ [31m×[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mpasses the manual-save validator and the memory-file budgets
+[31m   → The "string" argument must be of type string or an instance of Buffer or ArrayBuffer. Received undefined[39m
+ [31m×[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22muses exactly the four fixed sections, in order
+[31m   → Cannot read properties of undefined (reading 'match')[39m
+ [31m×[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mcarries real notes about the showcase, not a placeholder
+[31m   → the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mkeeps the memory file out of the earlier snapshots and out of crash-lab
+ [32m✓[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mleaves the generated snapshot module untouched
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 4 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mships the memory file on the snapshot the workspace opens on
+[31m[1mAssertionError[22m: expected [ Array(3) ] to deeply equal [ 'ARCHITECTURE.md', 'app.js', …(2) ][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  Array [[22m
+[32m-   "ARCHITECTURE.md",[39m
+[2m    "app.js",[22m
+[2m    "index.html",[22m
+[2m    "styles.css",[22m
+[2m  ][22m
+
+[36m [2m❯[22m src/lib/seed/__tests__/seed-memory.test.ts:[2m25:47[22m[39m
+    [90m 23| [39m    [35mconst[39m latest [33m=[39m [34mlatestVersion[39m(showcase[33m![39m)[33m;[39m
+    [90m 24| [39m    [34mexpect[39m(latest)[33m.[39m[34mtoBeDefined[39m()[33m;[39m
+    [90m 25| [39m    [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(latest[33m![39m[33m.[39mfiles)[33m.[39m[34msort[39m())[33m.[39m[34mtoEqual[39m([
+    [90m   | [39m                                              [31m^[39m
+    [90m 26| [39m      [33mARCHITECTURE_FILE[39m[33m,[39m
+    [90m 27| [39m      [32m'app.js'[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mpasses the manual-save validator and the memory-file budgets
+[31m[1mTypeError[22m: The "string" argument must be of type string or an instance of Buffer or ArrayBuffer. Received undefined[39m
+[36m [2m❯[22m src/lib/seed/__tests__/seed-memory.test.ts:[2m40:19[22m[39m
+    [90m 38| [39m    [34mexpect[39m(check[33m.[39mok[33m,[39m check[33m.[39mok [33m?[39m [32m''[39m [33m:[39m check[33m.[39mmessage)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 39| [39m
+    [90m 40| [39m    [34mexpect[39m([33mBuffer[39m[33m.[39m[34mbyteLength[39m([33mCREWBOARD_MEMORY[39m[33m,[39m [32m'utf8'[39m))[33m.[39m[34mtoBeLessThanOr[39m…
+    [90m   | [39m                  [31m^[39m
+    [90m 41| [39m    [34mexpect[39m([33mCREWBOARD_MEMORY[39m[33m.[39m[34msplit[39m([32m'\n'[39m)[33m.[39mlength)[33m.[39m[34mtoBeLessThanOrEqual[39m([33mME[39m…
+    [90m 42| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+[31m[1mSerialized Error:[22m[39m [90m{ code: 'ERR_INVALID_ARG_TYPE' }[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22muses exactly the four fixed sections, in order
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'match')[39m
+[36m [2m❯[22m src/lib/seed/__tests__/seed-memory.test.ts:[2m45:39[22m[39m
+    [90m 43| [39m
+    [90m 44| [39m  [34mit[39m([32m'uses exactly the four fixed sections, in order'[39m[33m,[39m () [33m=>[39m {
+    [90m 45| [39m    [35mconst[39m headings [33m=[39m [33mCREWBOARD_MEMORY[39m[33m.[39m[34mmatch[39m([36m/^## .+$/gm[39m) [33m??[39m [][33m;[39m
+    [90m   | [39m                                      [31m^[39m
+    [90m 46| [39m    [34mexpect[39m(headings)[33m.[39m[34mtoEqual[39m([[33m...[39m[33mMEMORY_SECTIONS[39m])[33m;[39m
+    [90m 47| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/seed/__tests__/seed-memory.test.ts[2m > [22mshowcase seed — ARCHITECTURE.md[2m > [22mcarries real notes about the showcase, not a placeholder
+[31m[1mAssertionError[22m: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string[39m
+[36m [2m❯[22m src/lib/seed/__tests__/seed-memory.test.ts:[2m50:30[22m[39m
+    [90m 48| [39m
+    [90m 49| [39m  [34mit[39m([32m'carries real notes about the showcase, not a placeholder'[39m[33m,[39m () [33m=>[39m…
+    [90m 50| [39m    [34mexpect[39m([33mCREWBOARD_MEMORY[39m)[33m.[39m[34mtoContain[39m([32m'# Crewboard 2026'[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m 51| [39m    [34mexpect[39m([33mCREWBOARD_MEMORY[39m)[33m.[39m[34mtoContain[39m([32m'crewboard.talks.v1'[39m)[33m;[39m
+    [90m 52| [39m    [34mexpect[39m([33mCREWBOARD_MEMORY[39m)[33m.[39m[34mtoContain[39m([32m'render()'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 12:28:17
+[2m   Duration [22m 933ms[2m (transform 128ms, setup 0ms, collect 273ms, tests 18ms, environment 0ms, prepare 225ms)[22m
+
