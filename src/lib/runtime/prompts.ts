@@ -31,7 +31,8 @@ Rules for the tags:
 
 const PROJECT_LIMITS = `Hard limits enforced by the server after your output is parsed:
 - allowed extensions: html, css, js, json, svg, md
-- at most 8 files, each at most 80KB, whole project at most 250KB
+- at most 8 project files, each at most 80KB, whole project at most 250KB
+- one extra slot is reserved for a root-level ARCHITECTURE.md: the memory file where you keep notes for your own later turns. It is capped at 8KB, is never counted among the 8 project files, and the preview never renders it. There is no second extra slot: a nested ARCHITECTURE.md counts as an ordinary project file, and a ".atoms/" directory is rejected.
 - relative paths only: no "..", no absolute paths, no backslashes
 - index.html must exist and must not be empty
 - no external network requests, no external assets, no CDN links: the preview runs inside a sandboxed iframe with a strict CSP`;

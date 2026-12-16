@@ -8,6 +8,8 @@ import { buildBridgeScript, type BridgeStorageSeed } from './bridge';
  * - `./styles.css`, `/styles.css` and `styles.css` (and the same forms for JS)
  *   are inlined from the project snapshot; missing references are auto-injected;
  * - inlined JS escapes `</script`, the seed JSON escapes `<` as `\u003c`;
+ * - `*.md` memory files (root `ARCHITECTURE.md`) are never inlined and never
+ *   warned about: they are notes for the model, not preview assets;
  * - the Runtime Bridge is injected before every business script.
  *
  * `sandbox` deliberately omits `allow-same-origin`: the frame gets an opaque
@@ -62,6 +64,15 @@ function resolveProjectPath(reference: string, files: Record<string, string>): s
   if (path.startsWith('/')) path = path.slice(1);
   if (path.length === 0) return null;
   return Object.prototype.hasOwnProperty.call(files, path) ? path : null;
+}
+
+/**
+ * Memory files (`*.md`) are notes the model writes for itself, never preview
+ * assets: the preview ignores them silently instead of reporting a broken
+ * stylesheet/script reference for a file that was never meant to be loaded.
+ */
+function isMemoryFile(path: string): boolean {
+  return /\.md$/i.test(path);
 }
 
 function insertIntoHead(html: string, block: string): string {
@@ -140,11 +151,14 @@ export function buildSrcDoc(input: BuildSrcDocInput): BuildSrcDocResult {
     const href = readAttribute(tag, 'href');
     const rel = (readAttribute(tag, 'rel') ?? '').toLowerCase();
     if (!href) return tag;
+    const path = resolveProjectPath(href, input.files);
+    if (path !== null && isMemoryFile(path)) {
+      return `<!-- atoms: memory file, not a stylesheet: ${escapeComment(href)} -->`;
+    }
     if (!rel.includes('stylesheet')) {
       warnings.push(`dropped non-stylesheet <link>: ${href}`);
       return `<!-- atoms: removed link ${escapeComment(href)} -->`;
     }
-    const path = resolveProjectPath(href, input.files);
     if (!path) {
       warnings.push(`dropped external stylesheet (CSP blocks it): ${href}`);
       return `<!-- atoms: external stylesheet removed ${escapeComment(href)} -->`;
@@ -160,6 +174,9 @@ export function buildSrcDoc(input: BuildSrcDocInput): BuildSrcDocResult {
       const src = readAttribute(attributes, 'src');
       if (src === null) return tag; // authored inline script: keep as-is
       const path = resolveProjectPath(src, input.files);
+      if (path !== null && isMemoryFile(path)) {
+        return `<!-- atoms: memory file, not a script: ${escapeComment(src)} -->`;
+      }
       if (!path) {
         warnings.push(`dropped external script (CSP blocks it): ${src}`);
         return `<!-- atoms: external script removed ${escapeComment(src)} -->`;

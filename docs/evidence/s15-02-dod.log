@@ -1,0 +1,25 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22maccepts exactly 8 project files
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22maccepts eight project files plus the memory file (9 entries)
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects nine project files even though nine entries would fit
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects eight project files plus a nested ARCHITECTURE.md (the slot is root-only)
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects more than nine entries in total
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mnormalises ./ARCHITECTURE.md onto the same single slot
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmemory file budget[2m > [22maccepts a memory file of exactly 8192 bytes
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmemory file budget[2m > [22mrejects a memory file over 8192 bytes while a project file of that size is fine
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mreserved paths[2m > [22mrejects the .atoms/ directory reserved for a later release
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmerge path honours the same quota[2m > [22maccepts a run that adds the memory file to a full eight-file project
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmerge path honours the same quota[2m > [22mrejects a run that grows a full project to nine project files
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mignores an ARCHITECTURE.md reference without a warning and without inlining it
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstays silent when the memory file is present but never referenced
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstill warns about a genuinely broken external asset (silence is .md-only)
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m14 passed[39m[22m[90m (14)[39m
+[2m   Start at [22m 12:17:29
+[2m   Duration [22m 1.43s[2m (transform 165ms, setup 0ms, collect 427ms, tests 20ms, environment 1ms, prepare 392ms)[22m
+
+dod_exit=0

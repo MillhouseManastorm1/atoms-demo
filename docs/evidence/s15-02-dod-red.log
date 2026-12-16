@@ -1,0 +1,201 @@
+S15-02 negative control (RED) — new tests run against the pre-S15-02 sources
+captured_at: 2026-12-16T05:17:02Z
+base_commit: 176d66b9ee4706eaaefa3d446adab96d6b2d9155
+
+== RED 1: only src/lib/preview/srcdoc.ts reverted to HEAD ==
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [31m×[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mignores an ARCHITECTURE.md reference without a warning and without inlining it
+[31m   → expected [ Array(2) ] to not include 'ARCHITECTURE.md'[39m
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstays silent when the memory file is present but never referenced
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstill warns about a genuinely broken external asset (silence is .md-only)
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mignores an ARCHITECTURE.md reference without a warning and without inlining it
+[31m[1mAssertionError[22m: expected [ Array(2) ] to not include 'ARCHITECTURE.md'[39m
+[36m [2m❯[22m src/lib/preview/__tests__/srcdoc-memory.test.ts:[2m36:32[22m[39m
+    [90m 34| [39m    [34mexpect[39m(result[33m.[39mwarnings)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m 35| [39m    [34mexpect[39m([34mmdWarnings[39m(result[33m.[39mwarnings))[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m 36| [39m    [34mexpect[39m(result[33m.[39minlined)[33m.[39mnot[33m.[39m[34mtoContain[39m([33mARCHITECTURE_FILE[39m)[33m;[39m
+    [90m   | [39m                               [31m^[39m
+    [90m 37| [39m    [34mexpect[39m(result[33m.[39minlined[33m.[39m[34msome[39m((path) [33m=>[39m path[33m.[39m[34mendsWith[39m([32m'.md'[39m)))[33m.[39m[34mtoBe[39m([35mf[39m…
+    [90m 38| [39m    [34mexpect[39m(result[33m.[39msrcDoc)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m'# Architecture'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 12:17:04
+[2m   Duration [22m 1.18s[2m (transform 95ms, setup 0ms, collect 212ms, tests 13ms, environment 0ms, prepare 209ms)[22m
+
+
+== RED 2: all three source files reverted to HEAD (files.ts / srcdoc.ts / prompts.ts) ==
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22maccepts exactly 8 project files
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22maccepts eight project files plus the memory file (9 entries)
+[31m   → expected [ 'index.html', 'file-1.css', …(7) ] to have a length of undefined but got 9[39m
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects nine project files even though nine entries would fit
+[31m   → expected [ 'index.html', 'file-1.css', …(7) ] to have a length of undefined but got 9[39m
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects eight project files plus a nested ARCHITECTURE.md (the slot is root-only)
+[31m   → expected 'at most 8 files are allowed (got 9)' to contain 'at most 8 project files'[39m
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects more than nine entries in total
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mnormalises ./ARCHITECTURE.md onto the same single slot
+[31m   → expected false to be true // Object.is equality[39m
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmemory file budget[2m > [22maccepts a memory file of exactly undefined bytes
+[31m   → expected false to be true // Object.is equality[39m
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmemory file budget[2m > [22mrejects a memory file over undefined bytes while a project file of that size is fine
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mreserved paths[2m > [22mrejects the .atoms/ directory reserved for a later release
+ [31m×[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmerge path honours the same quota[2m > [22maccepts a run that adds the memory file to a full eight-file project
+[31m   → expected false to be true // Object.is equality[39m
+ [32m✓[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmerge path honours the same quota[2m > [22mrejects a run that grows a full project to nine project files
+ [31m×[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mignores an ARCHITECTURE.md reference without a warning and without inlining it
+[31m   → expected [ …(2) ] to deeply equal [][39m
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstays silent when the memory file is present but never referenced
+ [32m✓[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mstill warns about a genuinely broken external asset (silence is .md-only)
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 7 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22maccepts eight project files plus the memory file (9 entries)
+[31m[1mAssertionError[22m: expected [ 'index.html', 'file-1.css', …(7) ] to have a length of undefined but got 9[39m
+
+[32m- Expected:[39m 
+undefined
+
+[31m+ Received:[39m 
+9
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m34:35[22m[39m
+    [90m 32| [39m  [34mit[39m([32m'accepts eight project files plus the memory file (9 entries)'[39m[33m,[39m (…
+    [90m 33| [39m    [35mconst[39m snapshot [33m=[39m { [33m...[39m[34mprojectFiles[39m([33mMAX_FILES[39m)[33m,[39m [[33mARCHITECTURE_FILE[39m]…
+    [90m 34| [39m    [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(snapshot))[33m.[39m[34mtoHaveLength[39m([33mMAX_TOTAL_FILES[39m)[33m;[39m
+    [90m   | [39m                                  [31m^[39m
+    [90m 35| [39m
+    [90m 36| [39m    [35mconst[39m result [33m=[39m [34mvalidateProjectFiles[39m(snapshot)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects nine project files even though nine entries would fit
+[31m[1mAssertionError[22m: expected [ 'index.html', 'file-1.css', …(7) ] to have a length of undefined but got 9[39m
+
+[32m- Expected:[39m 
+undefined
+
+[31m+ Received:[39m 
+9
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m45:35[22m[39m
+    [90m 43| [39m  [34mit[39m([32m'rejects nine project files even though nine entries would fit'[39m[33m,[39m …
+    [90m 44| [39m    [35mconst[39m snapshot [33m=[39m [34mprojectFiles[39m([33mMAX_FILES[39m [33m+[39m [34m1[39m)[33m;[39m
+    [90m 45| [39m    [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(snapshot))[33m.[39m[34mtoHaveLength[39m([33mMAX_TOTAL_FILES[39m)[33m;[39m
+    [90m   | [39m                                  [31m^[39m
+    [90m 46| [39m
+    [90m 47| [39m    [35mconst[39m result [33m=[39m [34mvalidateProjectFiles[39m(snapshot)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mrejects eight project files plus a nested ARCHITECTURE.md (the slot is root-only)
+[31m[1mAssertionError[22m: expected 'at most 8 files are allowed (got 9)' to contain 'at most 8 project files'[39m
+
+Expected: [32m"at most 8 [7mproject files[27m"[39m
+Received: [31m"at most 8 [7mfiles are allowed (got 9)[27m"[39m
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m60:28[22m[39m
+    [90m 58| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m 59| [39m    [35mif[39m (result[33m.[39mok) [35mreturn[39m[33m;[39m
+    [90m 60| [39m    [34mexpect[39m(result[33m.[39mmessage)[33m.[39m[34mtoContain[39m([32m`at most [39m[36m${[39m[33mMAX_FILES[39m[36m}[39m[32m project fil[39m…
+    [90m   | [39m                           [31m^[39m
+    [90m 61| [39m  })[33m;[39m
+    [90m 62| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mproject file quota[2m > [22mnormalises ./ARCHITECTURE.md onto the same single slot
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m76:23[22m[39m
+    [90m 74| [39m
+    [90m 75| [39m    [35mconst[39m result [33m=[39m [34mvalidateProjectFiles[39m(snapshot)[33m;[39m
+    [90m 76| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                      [31m^[39m
+    [90m 77| [39m    [35mif[39m ([33m![39mresult[33m.[39mok) [35mreturn[39m[33m;[39m
+    [90m 78| [39m    [34mexpect[39m(result[33m.[39mfiles[[33mARCHITECTURE_FILE[39m])[33m.[39m[34mtoBe[39m([32m'# Notes\n'[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmemory file budget[2m > [22maccepts a memory file of exactly undefined bytes
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m87:23[22m[39m
+    [90m 85| [39m    [35mconst[39m body [33m=[39m [32m'x'[39m[33m.[39m[34mrepeat[39m([33mMAX_ARCHITECTURE_BYTES[39m)[33m;[39m
+    [90m 86| [39m    [35mconst[39m result [33m=[39m [34mvalidateProjectFiles[39m({ [33m...[39m[34mprojectFiles[39m([34m1[39m)[33m,[39m [[33mARCHITE[39m…
+    [90m 87| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                      [31m^[39m
+    [90m 88| [39m  })[33m;[39m
+    [90m 89| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/__tests__/files-quota.test.ts[2m > [22mmerge path honours the same quota[2m > [22maccepts a run that adds the memory file to a full eight-file project
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/lib/__tests__/files-quota.test.ts:[2m119:23[22m[39m
+    [90m117| [39m      [[33mARCHITECTURE_FILE[39m][33m:[39m [32m'# Notes\n\n- keep the entry at index.html\[39m…
+    [90m118| [39m    })[33m;[39m
+    [90m119| [39m    [34mexpect[39m(result[33m.[39mok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                      [31m^[39m
+    [90m120| [39m    [35mif[39m ([33m![39mresult[33m.[39mok) [35mreturn[39m[33m;[39m
+    [90m121| [39m    [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(result[33m.[39mfiles))[33m.[39m[34mtoHaveLength[39m([33mMAX_TOTAL_FILES[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m src/lib/preview/__tests__/srcdoc-memory.test.ts[2m > [22mbuildSrcDoc and memory files[2m > [22mignores an ARCHITECTURE.md reference without a warning and without inlining it
+[31m[1mAssertionError[22m: expected [ …(2) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [][39m
+[31m+ Array [[39m
+[31m+   "dropped external stylesheet (CSP blocks it): ARCHITECTURE.md",[39m
+[31m+   "dropped external script (CSP blocks it): ./ARCHITECTURE.md",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/lib/preview/__tests__/srcdoc-memory.test.ts:[2m34:29[22m[39m
+    [90m 32| [39m    })[33m;[39m
+    [90m 33| [39m
+    [90m 34| [39m    [34mexpect[39m(result[33m.[39mwarnings)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m 35| [39m    [34mexpect[39m([34mmdWarnings[39m(result[33m.[39mwarnings))[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m 36| [39m    [34mexpect[39m(result[33m.[39minlined)[33m.[39mnot[33m.[39m[34mtoContain[39m([33mARCHITECTURE_FILE[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m7 failed[39m[22m[2m | [22m[1m[32m7 passed[39m[22m[90m (14)[39m
+[2m   Start at [22m 12:17:07
+[2m   Duration [22m 1.29s[2m (transform 150ms, setup 0ms, collect 381ms, tests 45ms, environment 1ms, prepare 375ms)[22m
+
