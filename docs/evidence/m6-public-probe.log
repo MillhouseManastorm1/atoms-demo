@@ -22,3 +22,27 @@ PASS  the persisted transcript has the user + assistant turn — 2 messages
 
   RESULT: ALL PASS
 # finished_at: 2026-12-16T01:58:33.093Z
+# command: node scripts/m6-public-probe.mjs --out docs/evidence/m6-public-probe.log
+# at: 2026-12-16T02:09:24.208Z
+# base: http://119.28.7.15
+
+health: {"status":"ok","version":"0.1.0","mode":"live","agentRuntime":"direct"}
+PASS  the public health endpoint answers ok — ok
+PASS  the public build reports version 0.1.0 — 0.1.0
+PASS  the public build is running the real model (not the mock runtime) — live/direct
+PASS  bootstrap issued a workspace — 2 seed projects
+PASS  a project can be created publicly — status=201 id=p_09849619-080d-4e40-a91c-835d94d20f1e
+PASS  the run stream opened — status=200
+stream: 7.2s, event counts: {"run.started":1,"agent.switch":2,"plan":1,"file.start":1,"file.delta":44,"file.end":1,"version.created":1,"run.completed":1}
+stream: file.delta carried 741 characters, first delta after 4685 ms
+PASS  the run streamed file.start events — 1
+PASS  the run streamed real file.delta content — 44 deltas / 741 chars
+PASS  the run closed files with file.end — 1
+PASS  the run committed a version — v2
+version.created suggestions: ["Make the footer sit at the bottom of the viewport","Add a link or year to the footer","Center the footer text"]
+PASS  version.created carries the three follow-up suggestions — 3
+PASS  the same suggestions were persisted with the message (survives a reload) — ["Make the footer sit at the bottom of the viewport","Add a link or year to the footer","Center the footer text"]
+PASS  the persisted transcript has the user + assistant turn — 2 messages
+
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T02:09:34.614Z

@@ -36,3 +36,41 @@ PASS  the code panel is back to the committed file, not mid-stream
   13 passed, 0 failed
   RESULT: ALL PASS
 # finished_at: 2026-12-16T01:51:49.830Z
+# command: node scripts/m6-qa.mjs --phase crash-lab --out docs/evidence/m6-qa-crash-lab.log
+# at: 2026-12-16T02:07:03.187Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# viewport: 1280x720
+# browser: Edg/159.0.4402.55
+# protocol: 1.3
+# driver: scripts/m6-qa.mjs (CDP, incognito context, 1280x720)
+
+=== QA §3.4-2 — Crash Lab: no overlap, live code while resolving, clean bubbles after ===
+      context: C6F3782EA149CCD37A94C682E4DCB578 target 9288A19DF3D92F6165BC322D0C3633B0
+      opened: {"ok":true,"id":"p_wa679ad9d9df_crash-lab","title":"Crash Lab — runtime error fixture"}
+PASS  the Crash Lab project opens from the project switcher — {"ok":true,"id":"p_wa679ad9d9df_crash-lab","title":"Crash Lab — runtime error fixture"}
+      overlap probe: {"report":true,"toggle":null,"reportRect":{"x":502,"y":569,"w":480,"h":136}}
+PASS  the Issue Report card is visible
+PASS  the Select-element button is not on screen while the report is open — null
+PASS  Issue Report and Select element cannot overlap
+      chips: {"present":false,"count":0,"labels":[],"rowHeight":null,"rows":0,"scrollable":null,"hint":"Use Issue Report → Resolve to fix the runtime error."}
+PASS  Crash Lab does not show Crewboard follow-ups — []
+PASS  Crash Lab points at the Issue Report instead — "Use Issue Report → Resolve to fix the runtime error."
+      version before resolve: v1
+PASS  the Resolve button is clickable
+      samples: 10, distinct code lengths: [916,87,486,917,1132]
+      streaming note seen: "Alex is writing index.html…"
+PASS  the Code panel announced "Alex is writing …" during the run — "Alex is writing index.html…"
+PASS  the editor showed streamed code that grew while the run was open — lengths=5 max=1132
+      version after resolve: v2
+      chat after: bubbles=0 messages=5
+      tail: "inds it and no longer throws on a null reference. The cart count also renders from saved items, and the button toggles the cart-open state.\n\n[Preview]\nVersion 2\nAI · Fix the runtime error captured from the preview.\nRemix"
+PASS  the resolve produced a new committed version — v1 -> v2
+PASS  the optimistic bubble is gone once the run committed — bubbles=0
+PASS  the finished run card is gone too (the transcript is the server copy)
+PASS  the code panel is back to the committed file, not mid-stream
+
+=== verdict ===
+  13 passed, 0 failed
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T02:07:14.233Z

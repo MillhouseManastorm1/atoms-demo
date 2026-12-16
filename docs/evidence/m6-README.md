@@ -40,23 +40,34 @@ Mike/Alex labels, which suggestions belong to a project) and
 | 1 — first paint scrolled to `Version 3`, chips on one row, transcript keeps its height | `--phase first-paint` | 7/7 | `m6-qa-first-paint.log` |
 | 2 — Crash Lab: zero overlap, live code while resolving, clean bubbles afterwards | `--phase crash-lab` | 13/13 | `m6-qa-crash-lab.log` |
 | 3 — Home Team mode → named project → generation → F5 keeps it | `--phase home-team` | 18/18 | `m6-qa-home-team.log` |
+| P0#1-3 (added while testing) — leaving a project mid-run aborts it and dirties nothing | `--phase switch-mid-run` | 7/7 | `m6-qa-switch-mid-run.log` |
+
+The fourth phase exists because the third one exposed a real hole: aborting the
+stream was not enough. The aborted run's `finally` still re-read its own project
+and called `setDetail`, so the URL and the selector moved to the project the user
+picked while the panes kept painting the one they left. A per-project epoch now
+guards every write-back after an `await` (`startRun` and `handleResolve`); the
+phase proves v1 → v1 on the project that was left and its transcript unchanged, and
+that the project that was entered received no version.
 
 Measured, not asserted from memory:
 
 ```
-first paint : scrollTop=1111 = scrollHeight-clientHeight (1111); transcript 439 px at 720p;
-              chips row height 40 px, 1 row, scrollable; version cards ["Version 2","Version 3"]
-crash lab   : Issue Report at x=502 y=569 (480×136), Select-element toggle absent;
-              resolve v1 -> v2; code lengths seen while running 916/277/649/1046/1132;
-              note "Alex is writing index.html…"; bubbles after commit 0
-home/team   : project p_6a0ee94b…, title "Interactive tip calculator with…", storedMode=team,
-              badge=Team; recorded switches ["Mike · Team Leader","Alex · Engineer"], plan events 2,
-              first file.start after Mike; F5 → same ?p=, same project, 2 messages, scrolled to bottom;
-              workbench switch → storedMode=engineer, badge follows
+first paint  : scrollTop=1111 = scrollHeight-clientHeight (1111); transcript 439 px at 720p;
+               chips row height 40 px, 1 row, scrollable; version cards ["Version 2","Version 3"]
+crash lab    : Issue Report at x=502 y=569 (480×136), Select-element toggle absent;
+               resolve v1 -> v2; code lengths seen while running 916/87/486/917/1132;
+               note "Alex is writing index.html…"; bubbles after commit 0
+home/team    : project title "Interactive tip calculator with…", storedMode=team, badge=Team;
+               recorded switches ["Mike · Team Leader","Alex · Engineer"], plan events 2,
+               first file.start after Mike; F5 → same ?p=, same project, 2 messages, bottom;
+               workbench switch → storedMode=engineer, badge follows
+switch mid-run: selected project follows the switch, 0 bubbles, no live card, crash-lab stays
+               v1/3 messages, crewboard stays v3
 ```
 
 Screenshots: `m6-01-first-paint.png`, `m6-02-crash-lab-after-resolve.png`,
-`m6-03-home-team-run.png`, `m6-04-after-reload.png`.
+`m6-03-home-team-run.png`, `m6-04-after-reload.png`, `m6-05-switch-mid-run.png`.
 
 ## 4. The one additive contract change
 
@@ -86,15 +97,19 @@ version.created   : v2 with 3 suggestions, and the same 3 persisted with the mes
 ## 6. Deployment receipt
 
 ```
-tarball   : git ls-files at 6b3ec25 -> 230 entries,
-            sha256 2df494f172544ffa7c5a9f9014dc370295baf824e54a51ccec741dce20de9cf4
+tarball   : git ls-files at 472ebbb -> 242 entries,
+            sha256 13a13c789268379c28be95f5a4fb47dd94e80bed3d42410a98a6b8f635e5c5ab
 host      : VM-0-6-ubuntu (119.28.7.15), /home/ubuntu/atoms-demo
-image     : sha256:ebae9c6a4f5fd5a5fa3a24160d17f260a41a2f3a3724611884ea344268e0ad40
-            created 2026-12-16T01:43:02Z
+image     : sha256:1dd07a2431ebb3a4daf43f9d6f04dc19708b8a8d25d4df9206bad8b91dece1a4
 compose   : app healthy, caddy up, postgres healthy (postgres stays 127.0.0.1:5432)
 .env      : 25 keys, MOCK_LLM=0 AGENT_RUNTIME=direct, LLM_MAX_TOKENS=16384,
             LLM_TIMEOUT_MS=120000 — unchanged by the deploy
 ```
+
+The first build of this card (`6b3ec25`, image `ebae9c6a…`) served the three §3.4
+phases; the `switch-mid-run` phase then found the epoch hole, so the tree was
+re-committed (`472ebbb`), re-tarred, rebuilt and **all four phases were re-run on
+the new image** (`1dd07a24…`). The logs in this directory belong to that image.
 
 The host has no git checkout, so the tree travelled as a `git ls-files` tarball and
 was extracted before `docker compose up -d --build` — the same method as M5

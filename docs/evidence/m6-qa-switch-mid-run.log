@@ -1,0 +1,56 @@
+# command: node scripts/m6-qa.mjs --phase switch-mid-run --out docs/evidence/m6-qa-switch-mid-run.log
+# at: 2026-12-16T02:03:12.613Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# viewport: 1280x720
+# browser: Edg/159.0.4402.55
+# protocol: 1.3
+# driver: scripts/m6-qa.mjs (CDP, incognito context, 1280x720)
+
+=== QA P0#1-3 — switching project during a run aborts it and dirties nothing ===
+      context: 6ADE651F36CD72AC1270E494A82CC00F target D275E69431215ADA7834734B9A1FA717
+PASS  the Crash Lab project opens — {"ok":true,"id":"p_wa7e14ef4ec7_crash-lab","title":"Crash Lab — runtime error fixture"}
+      crash-lab before: {"id":"p_wa7e14ef4ec7_crash-lab","version":1,"messages":3}
+      switched to: {"ok":true,"id":"p_wa7e14ef4ec7_crewboard","title":"Crewboard 2026 — internal talk tracker"}
+PASS  the project switch happened while the run was streaming — {"ok":true,"id":"p_wa7e14ef4ec7_crewboard","title":"Crewboard 2026 — internal talk tracker"}
+      after switch: {"bubbles":0,"following":false,"runFailure":false,"selected":"p_wa7e14ef4ec7_crash-lab","messages":3}
+PASS  the aborted run left no optimistic bubble on the new project — bubbles=0
+PASS  the aborted run left no live card on the new project
+PASS  the new project shows only its own transcript — "ws a real TypeError. Use the Console panel to read it.\n\n[Preview]\nVersion 1\nSaved beans widget (broken on purpose)\nRemix"
+      crash-lab after leaving mid-run: {"version":1,"messages":3}
+PASS  the aborted run committed nothing to the project it was started on — v1->v1, 3->3 messages
+      crewboard while switch happened: {"id":"p_wa7e14ef4ec7_crewboard","version":3}
+PASS  the project that was entered received no version from that run — v3
+
+=== verdict ===
+  7 passed, 0 failed
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T02:03:19.690Z
+# command: node scripts/m6-qa.mjs --phase switch-mid-run --out docs/evidence/m6-qa-switch-mid-run.log
+# at: 2026-12-16T02:06:07.305Z
+# cdp: http://127.0.0.1:9333
+# app_url: http://127.0.0.1:3111
+# viewport: 1280x720
+# browser: Edg/159.0.4402.55
+# protocol: 1.3
+# driver: scripts/m6-qa.mjs (CDP, incognito context, 1280x720)
+
+=== QA P0#1-3 — switching project during a run aborts it and dirties nothing ===
+      context: E75564DC67DCFC06CF845092614C6ECE target 7E6C49828C70EBB97513B570B84EDBF8
+PASS  the Crash Lab project opens — {"ok":true,"id":"p_wd8fd5b69c36_crash-lab","title":"Crash Lab — runtime error fixture"}
+      crash-lab before: {"id":"p_wd8fd5b69c36_crash-lab","version":1,"messages":3}
+      switched to: {"ok":true,"id":"p_wd8fd5b69c36_crewboard","title":"Crewboard 2026 — internal talk tracker"}
+PASS  the project switch happened while the run was streaming — {"ok":true,"id":"p_wd8fd5b69c36_crewboard","title":"Crewboard 2026 — internal talk tracker"}
+      after switch: {"bubbles":0,"following":false,"runFailure":false,"selected":"p_wd8fd5b69c36_crewboard","messages":4}
+PASS  the aborted run left no optimistic bubble on the new project — bubbles=0
+PASS  the aborted run left no live card on the new project
+PASS  the new project shows only its own transcript — "der 'crewboard.talks.v1' are unchanged.\n\n[Preview]\nVersion 3\nAI · Add a search box directly above the talk grid th\nRemix"
+      crash-lab after leaving mid-run: {"version":1,"messages":3}
+PASS  the aborted run committed nothing to the project it was started on — v1->v1, 3->3 messages
+      crewboard while switch happened: {"id":"p_wd8fd5b69c36_crewboard","version":3}
+PASS  the project that was entered received no version from that run — v3
+
+=== verdict ===
+  7 passed, 0 failed
+  RESULT: ALL PASS
+# finished_at: 2026-12-16T02:06:14.425Z
