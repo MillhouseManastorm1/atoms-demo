@@ -84,6 +84,13 @@ export default function WorkspaceApp() {
   const streamStateRef = useRef<StreamingFiles>(EMPTY_STREAMING);
   const streamBufferRef = useRef<RunEvent[]>([]);
   const flushTimerRef = useRef<number | null>(null);
+  /**
+   * Bumped by every project change. A run captures it on start and may only write
+   * back state while it still matches — aborting the stream is not enough, because
+   * the `finally` of an aborted run still re-reads its own project and would
+   * otherwise paint the project the user just left over the one they opened.
+   */
+  const epochRef = useRef(0);
 
   const running = run?.phase === 'running';
 
@@ -159,6 +166,7 @@ export default function WorkspaceApp() {
    * request still in flight so a late callback cannot write into the new project.
    */
   const resetTransient = useCallback(() => {
+    epochRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     clearStreaming();
@@ -246,6 +254,7 @@ export default function WorkspaceApp() {
       if (!active || running) return;
       const projectId = active.project.id;
       const runId = localId('run');
+      const epoch = epochRef.current;
       lastRunRequestRef.current = request;
       const isVisual = request.trigger === 'visual_edit';
 
@@ -322,10 +331,15 @@ export default function WorkspaceApp() {
         );
       } finally {
         abortRef.current = null;
+        // The user may have switched project (or created one) while this stream was
+        // open. In that case every write below would paint the wrong project, so the
+        // run stops here: its own state was already reset by `resetTransient`.
+        if (epochRef.current !== epoch) return;
         await refreshProjects().catch(() => undefined);
         // Re-read the project so the Preview/Code panes show the committed version
         // the moment the stream finishes (the run already wrote it atomically).
         const refreshed = await api.getProject(projectId).catch(() => null);
+        if (epochRef.current !== epoch) return;
         if (refreshed) setDetail(refreshed);
         // QA P0#1: once the committed messages are in `detail`, the optimistic
         // bubble and the run card have no reason to exist — leaving them behind is
@@ -397,6 +411,7 @@ export default function WorkspaceApp() {
       if (!detail || running) return;
       const projectId = detail.project.id;
       const runId = localId('run');
+      const epoch = epochRef.current;
 
       clearStreaming();
       setView('workspace');
@@ -473,6 +488,8 @@ export default function WorkspaceApp() {
             : previous,
         );
         const refreshed = await api.getProject(projectId);
+        // Same guard as `startRun`: a project switch during the run wins.
+        if (epochRef.current !== epoch) return;
         setDetail(refreshed);
         setResolveState({ kind: 'idle' });
         setNotice('Resolved — a new version was committed');

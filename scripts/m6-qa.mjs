@@ -550,6 +550,82 @@ async function phaseHomeTeam(browser) {
   await s.dispose();
 }
 
+/* ------------------------------------------------- phase: switch mid-run */
+async function phaseSwitchMidRun(browser) {
+  section('QA P0#1-3 — switching project during a run aborts it and dirties nothing');
+  const s = await browser.openIncognito('switch-mid-run');
+  log(`      context: ${s.browserContextId} target ${s.targetId}`);
+  await bootWorkspace(s);
+
+  const opened = await s.evaluate(openProjectByTitle('crash lab'));
+  check('the Crash Lab project opens', opened?.ok === true, JSON.stringify(opened));
+  const before = await s.evaluate(
+    `(async () => {
+      const id = new URL(location.href).searchParams.get('p');
+      const res = await fetch('/api/projects/' + id);
+      const detail = await res.json();
+      return { id, version: detail.project.currentVersionNumber, messages: detail.messages.length };
+    })()`,
+  );
+  log(`      crash-lab before: ${JSON.stringify(before)}`);
+
+  // Start a real run, then leave the project while the stream is still open.
+  await s.evaluate(setNativeValue('[data-testid="composer-input"]', 'Add a footer that says hello'));
+  await sleep(200);
+  await s.evaluate(clickByTestId('composer-send'));
+  await s.waitFor(`!!document.querySelector('[data-testid="following-agents"]')`, {
+    timeout: 30000,
+    label: 'run started',
+  });
+  const switched = await s.evaluate(openProjectByTitle('crewboard'));
+  log(`      switched to: ${JSON.stringify(switched)}`);
+  check('the project switch happened while the run was streaming', switched?.ok === true, JSON.stringify(switched));
+
+  await sleep(4000); // long enough for the aborted stream's callbacks to be late
+
+  const state = await s.evaluate(`(() => {
+    const bubbles = [...document.querySelectorAll('[data-testid="chat-stream"] p')]
+      .filter((p) => (p.textContent || '').includes('this run is not committed yet')).length;
+    return {
+      bubbles,
+      following: Boolean(document.querySelector('[data-testid="following-agents"]')),
+      runFailure: Boolean(document.querySelector('[data-testid="run-failure"]')),
+      selected: document.querySelector('[data-testid="project-select"]')?.value ?? null,
+      messages: document.querySelectorAll('[data-testid="chat-message"]').length,
+      text: (document.querySelector('[data-testid="chat-stream"]')?.innerText ?? '').slice(-300),
+    };
+  })()`);
+  log(`      after switch: ${JSON.stringify({ ...state, text: undefined })}`);
+
+  check('the aborted run left no optimistic bubble on the new project', state.bubbles === 0, `bubbles=${state.bubbles}`);
+  check('the aborted run left no live card on the new project', state.following === false && state.runFailure === false);
+  check('the new project shows only its own transcript', !state.text.includes('Add a footer that says hello'), JSON.stringify(state.text.slice(-120)));
+
+  const afterLeft = await s.evaluate(`(async () => {
+    const res = await fetch('/api/projects/${before.id}');
+    const detail = await res.json();
+    return { version: detail.project.currentVersionNumber, messages: detail.messages.length };
+  })()`);
+  log(`      crash-lab after leaving mid-run: ${JSON.stringify(afterLeft)}`);
+  check(
+    'the aborted run committed nothing to the project it was started on',
+    afterLeft.version === before.version && afterLeft.messages === before.messages,
+    `v${before.version}->v${afterLeft.version}, ${before.messages}->${afterLeft.messages} messages`,
+  );
+
+  const crew = await s.evaluate(`(async () => {
+    const id = new URL(location.href).searchParams.get('p');
+    const res = await fetch('/api/projects/' + id);
+    const detail = await res.json();
+    return { id, version: detail.project.currentVersionNumber };
+  })()`);
+  log(`      crewboard while switch happened: ${JSON.stringify(crew)}`);
+  check('the project that was entered received no version from that run', crew.version === 3, `v${crew.version}`);
+
+  await s.screenshot(`${SHOT_DIR}/m6-05-switch-mid-run.png`);
+  await s.dispose();
+}
+
 /* --------------------------------------------------------------------- main */
 const browser = await Browser.connect();
 try {
@@ -558,6 +634,7 @@ try {
   if (PHASE === 'first-paint') await phaseFirstPaint(browser);
   else if (PHASE === 'crash-lab') await phaseCrashLab(browser);
   else if (PHASE === 'home-team') await phaseHomeTeam(browser);
+  else if (PHASE === 'switch-mid-run') await phaseSwitchMidRun(browser);
   else throw new Error(`unknown phase: ${PHASE}`);
 } catch (err) {
   failures += 1;
