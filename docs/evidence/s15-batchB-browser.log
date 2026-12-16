@@ -1,0 +1,33 @@
+# Stage 1.5 Batch B Real-Browser Verification
+# at: 2026-12-16T09:20:25.175Z
+# base: http://127.0.0.1:3108
+
+Prepared published slug: 7KzpOi0Fs_9NtE50
+
+=== §1 Public page /p/[slug] load & Remix in Workbench ===
+  PASS  Remix in Workbench button rendered on /p/[slug]
+  PASS  Zero /api/* requests made during /p/[slug] page load — reqs=0
+  PASS  Clicking Remix in Workbench redirects to /?p=<id> and boots Workbench
+  PASS  Workbench opened the remixed project with (remix) title — title="Crewboard 2026 — internal talk tracker (remix)"
+  PASS  Remixed project starts with clean conversation (empty state)
+
+=== §2 Code tab: Export Project button & a11y ===
+  PASS  ↓ Export Project button rendered and enabled in Code file tree — {"text":"↓ Export Project","disabled":false,"taId":"code-editor","taName":"code-editor"}
+  PASS  Code editor textarea carries id and name
+
+=== §3 Publish popover a11y & project-switch reset ===
+  PASS  Publish version select carries id and name
+  PASS  Zero form fields missing id/name in Workbench + Code + Publish Popover — []
+  PASS  Switched to Crewboard seed project
+  PASS  Publish popover automatically closed & reset on project switch
+
+=== §4 S15-10 ChatPane polish (Plan label + chips scrollbar + Home a11y) ===
+  PASS  Preset chips container hides native scrollbar — {"scrollbarWidth":"none","cls":"mb-2 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}
+  PASS  Expanded Activity Card "Plan" label has shrink-0 whitespace-nowrap and is not squeezed — {"found":true,"text":"Plan","width":21,"scrollWidth":21,"clientWidth":21,"cls":"text-[11px] text-neutral-700 shrink-0 whitespace-nowrap font-medium"}
+  PASS  Zero form fields missing id/name on Home
+
+=== §5 Console & uncaught exceptions ===
+  PASS  Zero JS console errors — []
+  PASS  Zero uncaught page exceptions — []
+
+=== SUMMARY: 16 passed, 0 failed ===

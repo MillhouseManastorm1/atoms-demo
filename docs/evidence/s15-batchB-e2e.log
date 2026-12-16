@@ -1,0 +1,71 @@
+# Stage 1.5 Batch B E2E Verification
+# at: 2026-12-16T09:19:49.777Z
+# base: http://127.0.0.1:3108
+
+=== §1 Health (5 tables) ===
+  PASS  GET /api/health returns 200 — status=200
+  PASS  db.ok === true and db.tables === 5 — tables=5
+
+=== §2 Author setup: publish live v3, advance draft to v4 ===
+  PASS  Author bootstrap 200 + HttpOnly cookie
+  PASS  Crewboard seed present — id=p_w510d6a192e1_crewboard
+  PASS  Author project has conversation messages (must NEVER leak to remix) — messages=4
+  PASS  Publish succeeds with 16-char slug — slug=pNocxZotb6nSpLJE
+  PASS  Author draft advanced ahead of live — status=200 live=v3 draft=v4
+
+=== §3 Public page /p/[slug] headers & Remix button ===
+  PASS  GET /p/[slug] returns 200 — status=200
+  PASS  Cache-Control includes no-store — cache-control="private, no-cache, no-store, max-age=0, must-revalidate"
+  PASS  No Set-Cookie on GET /p/[slug]
+  PASS  Public page contains Remix in Workbench button
+
+=== §4 S15-08 Public Remix CSRF & malformed/inactive guards ===
+  PASS  Cross-origin Origin rejected with 403 FORBIDDEN
+  PASS  Opaque Origin: null rejected with 403 FORBIDDEN
+  PASS  Missing Origin and Referer rejected with 403 FORBIDDEN
+  PASS  Unknown slug returns 404 NOT_FOUND
+
+=== §5 S15-08 Branch 1: Anonymous Remix (no cookie -> new workspace) ===
+  PASS  Anonymous remix returns 201 — status=201
+  PASS  Issues HttpOnly; SameSite=Lax workspace cookie
+  PASS  Returns { projectId, redirectUrl: "/?p=<id>" } — redirectUrl=/?p=p_ae94712d-552a-431e-b1ab-b61ca50094ac
+  PASS  Visitor can read remixed project with issued cookie
+  PASS  Remixed project title carries (remix) suffix — title="Crewboard 2026 — internal talk tracker (remix)"
+  PASS  Version 1 has source === "remix"
+  PASS  ZERO author messages leaked into remix — messages=0
+  PASS  Remix copied LIVE version files (NOT newer draft marker)
+  PASS  Author cannot read visitor remixed project (404)
+
+=== §6 S15-08 Branch 2: Existing Cookie Remix + Referer fallback ===
+  PASS  Existing cookie remix (via Referer fallback) returns 201
+  PASS  Does NOT issue a new Set-Cookie when reusing workspace
+  PASS  Both remixed projects live in the SAME visitor workspace — count=2
+
+=== §7 S15-08 Quota cap (15 projects -> 409 CONFLICT) ===
+  PASS  16th project via public remix rejected with 409 CONFLICT — status=409 code=CONFLICT
+
+=== §8 S15-08 Inactive (soft-unpublished) slug -> 404 ===
+  PASS  Soft unpublish returns 200
+  PASS  Remix of unpublished slug returns 404 NOT_FOUND
+  PASS  Re-publish restores same slug
+
+=== §9 S15-08 Per-IP Rate Limit (20/h -> 21st returns 429 RATE_LIMITED) ===
+  PASS  First 20 requests from one IP are not rate-limited
+  PASS  21st request from same IP returns 429 RATE_LIMITED — status=429
+
+=== §10 S15-09 Source Export ZIP ===
+  PASS  Unauthenticated export returns 401
+  PASS  Cross-workspace export returns 404
+  PASS  Owner export returns 200 application/zip — bytes=5743
+  PASS  Export Content-Disposition uses strict ASCII filename matching draft version — disposition=attachment; filename="crewboard-2026-internal-talk-tracker-v4.zip"
+  PASS  Export Cache-Control is no-store
+  PASS  ZIP root contains index.html, ARCHITECTURE.md, and README.txt — files=[ARCHITECTURE.md, README.txt, app.js, index.html, styles.css]
+  PASS  ZIP exports CURRENT DRAFT version (contains draft marker)
+  PASS  README.txt declares Source Export + Standalone Export roadmap + index.html
+  PASS  Non-ASCII title falls back to ASCII safe filename — disposition=attachment; filename="atoms-project-v1.zip"
+
+=== §11 Delete published project cleanly ===
+  PASS  DELETE published project succeeds (200)
+  PASS  GET /p/[slug] returns 404 after project deletion
+
+=== SUMMARY: 44 passed, 0 failed ===
