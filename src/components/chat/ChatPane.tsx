@@ -272,6 +272,7 @@ export default function ChatPane({
           <textarea
             id="composer-input"
             name="composer-input"
+            aria-label="Message to the agent team"
             value={draft}
             data-testid="composer-input"
             onChange={(event) => setDraft(event.target.value)}
