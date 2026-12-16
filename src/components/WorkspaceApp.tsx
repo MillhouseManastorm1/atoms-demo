@@ -9,6 +9,7 @@ import ChatPane, {
 import HomeView from '@/components/HomeView';
 import { cx, Spinner } from '@/components/ui';
 import CodePane from '@/components/workspace/CodePane';
+import DataPane from '@/components/workspace/DataPane';
 import PreviewPane, { type ResolveState } from '@/components/workspace/PreviewPane';
 import PublishPopover from '@/components/workspace/PublishPopover';
 import VersionsPane from '@/components/workspace/VersionsPane';
@@ -41,16 +42,23 @@ import type {
  * is dropped the moment the server's committed messages come back.
  */
 
-type Tab = 'preview' | 'code' | 'versions';
+type Tab = 'preview' | 'code' | 'versions' | 'data';
 type Status = 'loading' | 'ready' | 'error';
 
 /** One run request, kept verbatim so Retry can replay exactly this. */
 type RunRequest = RunRequestBody & { prompt: string };
 
+/**
+ * Tier 1 §T1-D3: `Data` is the fourth surface — the workbench view of what the
+ * project has actually written into PostgreSQL, in both the preview and the
+ * public domain. It sits last because it is an inspection tool, not part of the
+ * build loop.
+ */
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'preview', label: 'Preview' },
   { id: 'code', label: 'Code' },
   { id: 'versions', label: 'Versions' },
+  { id: 'data', label: 'Data' },
 ];
 
 /**
@@ -941,6 +949,20 @@ export default function WorkspaceApp() {
                   onOpenCode={() => setTab('code')}
                 />
               </div>
+
+              {/*
+                Tier 1 §T1-D3 — the Data tab is mounted only while it is the
+                active tab, unlike the three panes above. It is a live read of
+                PostgreSQL, so re-opening it must re-read; keeping it mounted
+                behind `hidden` would show whatever the census said the first
+                time the project was opened. `key` re-runs that read for a
+                project switch even when the tab stays open.
+              */}
+              {tab === 'data' ? (
+                <div className="min-h-0 flex-1" data-testid="data-tab-surface">
+                  <DataPane key={detail.project.id} projectId={detail.project.id} onNotice={setNotice} />
+                </div>
+              ) : null}
             </section>
           </div>
         )}

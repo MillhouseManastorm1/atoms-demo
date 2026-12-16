@@ -152,3 +152,121 @@ export function unpublishProject(id: string): Promise<PublishResponse> {
     method: 'DELETE',
   });
 }
+
+/* -------------------------------------------------------------------------- */
+/* Tier 1 — project data (workbench `Data` panel, §T1-D3 / §T1-D5 / §T1-D6)   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The two data domains of §T1-D3.
+ *
+ * `preview` is what the author's own sandbox writes through the Runtime Bridge;
+ * `public` is what anonymous visitors of the published `/p/[slug]` write. The
+ * panel shows both, but every predicate is scoped, so neither domain can ever
+ * surface the other's rows.
+ */
+export type DataScope = 'preview' | 'public';
+
+/**
+ * One stored record exactly as `records.ts` serialises it: the payload stays in
+ * its own `data` envelope instead of being flattened into `{ id, ...data }`,
+ * because generated apps may legitimately use `id` / `createdAt` / `data` as
+ * their own field names (see `docs/evidence/tier1-02-README.md` §Wire shape).
+ */
+export type ProjectRecordDto = {
+  id: string;
+  collection: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** One row of the per-collection census (`GET /api/projects/:id/data`). */
+export type CollectionStat = {
+  collection: string;
+  count: number;
+  latestAt: string | null;
+};
+
+/** `GET /api/projects/:id/data?scope=` — census + the §T1-D5 ceilings to render. */
+export type RecordsOverview = {
+  scope: DataScope;
+  totalRecords: number;
+  collectionCount: number;
+  limits: { records: number; collections: number; dataBytes: number; listLimit: number };
+  collections: CollectionStat[];
+};
+
+/** `GET /api/projects/:id/data/:collection?scope=&limit=` — one page, newest first. */
+export type RecordList = {
+  scope: DataScope;
+  collection: string;
+  /** The effective limit — the server clamps it to §T1-D5's `MAX_LIST_LIMIT = 100`. */
+  limit: number;
+  records: ProjectRecordDto[];
+};
+
+/**
+ * §T1-D6: every read and write below goes through the workspace data API, which
+ * resolves the caller's workspace from the HttpOnly cookie (`requireWorkspaceId`)
+ * and answers 404 for a project that belongs to another workspace — the panel
+ * never builds a data path of its own and never talks to PostgreSQL directly.
+ */
+
+/** Census of one domain (§T1-D5 limits included, so the UI never hardcodes them). */
+export function getDataOverview(id: string, scope: DataScope): Promise<RecordsOverview> {
+  const query = new URLSearchParams({ scope });
+  return request<RecordsOverview>(
+    `/api/projects/${encodeURIComponent(id)}/data?${query.toString()}`,
+  );
+}
+
+/**
+ * One collection, newest first. `limit` is optional and the server clamps it to
+ * 100 (default 50, §T1-D5); the effective value comes back in the body.
+ */
+export function listDataRecords(
+  id: string,
+  collection: string,
+  options: { scope: DataScope; limit?: number } = { scope: 'preview' },
+): Promise<RecordList> {
+  const query = new URLSearchParams({ scope: options.scope });
+  if (options.limit !== undefined) query.set('limit', String(options.limit));
+  return request<RecordList>(
+    `/api/projects/${encodeURIComponent(id)}/data/${encodeURIComponent(collection)}?${query.toString()}`,
+  );
+}
+
+/**
+ * Delete one record (§T1-D6, workspace side).
+ *
+ * No `scope` is sent on purpose: §T1-D3 pins every workspace WRITE to
+ * `preview` inside `requireWorkspaceWriteScope()`, and naming `public` there is
+ * a 400. The panel therefore only offers this on the `preview` domain.
+ */
+export function deleteDataRecord(
+  id: string,
+  collection: string,
+  recordId: string,
+): Promise<{ scope: DataScope; deleted: { id: string; collection: string } }> {
+  return request<{ scope: DataScope; deleted: { id: string; collection: string } }>(
+    `/api/projects/${encodeURIComponent(id)}/data/${encodeURIComponent(collection)}/${encodeURIComponent(recordId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/**
+ * Empty one collection in one call (§T1-D3 "清理测试记录").
+ *
+ * Idempotent — an empty or unknown collection answers `{ deleted: 0 }` — and
+ * pinned to `preview` for the same reason as `deleteDataRecord()`.
+ */
+export function clearDataCollection(
+  id: string,
+  collection: string,
+): Promise<{ scope: DataScope; collection: string; deleted: number }> {
+  return request<{ scope: DataScope; collection: string; deleted: number }>(
+    `/api/projects/${encodeURIComponent(id)}/data/${encodeURIComponent(collection)}`,
+    { method: 'DELETE' },
+  );
+}
