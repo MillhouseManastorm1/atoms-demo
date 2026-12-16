@@ -1,0 +1,101 @@
+# S15-07 - Batch A closing check (three gates over one tree)
+# at: 2026-12-16T15:02:55+0700
+# host: MSYS_NT-10.0-22621 3.6.10-5a1665c8.x86_64 / node v22.23.1 / npm 10.9.8
+# repo: F:/hand/技术文档/temp/demo
+# branch: feat/phase2-publish-memory
+# head: 9e6a22e13d9c2bbc48f7eb8e2edd234febace56a
+# head subject: S15-07 evidence: DoD readout, README and the secret audit at fb4483c
+# master: 26bb50761f85aa549d148ffcaaeb8a4160fafc7b  (must stay 26bb507, merge belongs to Batch C)
+# changed paths in the worktree: 0
+#
+# Batch A commits (26bb507..HEAD):
+#   9e6a22e S15-07 evidence: DoD readout, README and the secret audit at fb4483c
+#   fb4483c S15-07: Workbench Publish button and popover
+#   7e51c7d S15-06 evidence: re-run the secret audit against the committed tree
+#   d487f07 S15-06: standalone public page /p/[slug] with isolated public storage
+#   0669061 S15-05: publish/update/unpublish server API
+#   e4317b6 S15-04: publications table + versions UNIQUE(project_id,id) composite FK migration (pure additive)
+#   8bf28ca S15-03: pin the memory file in context and ship it with the Crewboard seed
+#   b502605 S15-02: ARCHITECTURE.md quota and validation upgrade (8 project files + 1 root memory slot, 8KB cap, srcdoc silently ignores .md)
+#   176d66b S15-01: lock v1.0-submission baseline evidence (tag + phase branch)
+
+=== [1/3] npm run typecheck ===
+
+> atoms-demo@0.1.0 typecheck
+> tsc --noEmit
+
+exit: 0
+
+=== [2/3] npm test ===
+
+> atoms-demo@0.1.0 test
+> vitest run
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 F:/hand/技术文档/temp/demo
+
+ ✓ src/lib/client/__tests__/clipboard.test.ts (10 tests) 28ms
+ ✓ src/lib/public/__tests__/storage.test.ts (14 tests) 30ms
+ ✓ src/lib/publish/__tests__/view.test.ts (24 tests) 22ms
+ ✓ src/lib/runtime/__tests__/parser.test.ts (12 tests) 32ms
+ ✓ src/lib/__tests__/files-quota.test.ts (11 tests) 23ms
+ ✓ src/lib/runtime/__tests__/context-memory.test.ts (4 tests) 20ms
+ ✓ src/lib/runtime/__tests__/context.test.ts (8 tests) 22ms
+ ✓ src/lib/runtime/__tests__/guard.test.ts (13 tests) 24ms
+ ↓ src/lib/db/__tests__/versions.integration.test.ts (4 tests | 4 skipped)
+ ✓ src/lib/runtime/__tests__/mock-resolve.test.ts (6 tests) 48ms
+ ✓ src/lib/seed/__tests__/seed.test.ts (8 tests) 23ms
+ ✓ src/lib/runtime/__tests__/files-merge.test.ts (11 tests) 26ms
+ ✓ src/lib/client/__tests__/streaming.test.ts (8 tests) 13ms
+ ✓ src/lib/runtime/__tests__/prompt-memory.test.ts (5 tests) 18ms
+ ✓ src/lib/client/__tests__/view-model.test.ts (13 tests) 26ms
+ ✓ src/lib/__tests__/presets.test.ts (13 tests) 26ms
+ ✓ src/lib/seed/__tests__/seed-memory.test.ts (6 tests) 18ms
+ ✓ src/lib/public/__tests__/public-source-freeze.test.ts (10 tests) 24ms
+ ✓ src/lib/preview/__tests__/bridge-selection.test.ts (10 tests) 22ms
+ ✓ src/lib/db/__tests__/publications.test.ts (13 tests) 217ms
+ ✓ src/lib/runtime/__tests__/retry-prompt.test.ts (6 tests) 12ms
+ ✓ src/lib/preview/__tests__/srcdoc-memory.test.ts (3 tests) 16ms
+ ✓ src/lib/runtime/__tests__/resolve-signature.test.ts (3 tests) 10ms
+ ✓ src/lib/db/__tests__/schema-publications.test.ts (4 tests) 9ms
+
+ Test Files  23 passed | 1 skipped (24)
+      Tests  215 passed | 4 skipped (219)
+   Start at  15:03:00
+   Duration  5.63s (transform 9.85s, setup 0ms, collect 19.93s, tests 708ms, environment 19ms, prepare 11.57s)
+
+exit: 0
+--- skipped tests, recorded verbatim (not dropped) ---
+ ↓ src/lib/db/__tests__/versions.integration.test.ts (4 tests | 4 skipped)
+ Test Files  23 passed | 1 skipped (24)
+      Tests  215 passed | 4 skipped (219)
+
+=== [3/3] node scripts/m5-audit.mjs ===
+# the full log is large by construction (section 1 re-scans the committed
+# evidence logs); the verdict block is reproduced verbatim below and the whole
+# run lives in docs/evidence/s15-07-audit.log.
+exit: 0
+--- verdict (verbatim tail of the full run) ---
+Substitute per the card: section 2 scans the full content of all commits,
+section 4 scans value shapes over worktree AND history, section 3 adjudicates
+every literal hit. Together they cover what `gitleaks detect` covers for this
+repository, and the absence of the binary is stated rather than papered over.
+
+=== verdict ===
+  PASS  value-shaped secrets: 0 hit(s)
+  PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
+  PASS  literal-pattern hits fully adjudicated: 227306/227306
+  PASS  no forbidden path in the complete path history (0 found)
+  PASS  RESULT: ALL PASS
+# finished_at: 2026-12-16T08:03:36.538Z
+
+--- value-shaped and PII lines (verbatim) ---
+personal-data total: 0
+value-shaped total: 0
+
+# summary
+  typecheck exit: 0
+  vitest exit:    0
+  audit exit:     0
+# finished_at: 2026-12-16T15:03:36+0700
