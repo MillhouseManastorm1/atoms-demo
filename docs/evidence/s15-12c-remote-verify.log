@@ -1,0 +1,98 @@
+###############################################################
+# S15-12c post-push verification
+# captured_at_utc: 2026-12-16T13:05:59Z
+# host: ZSH  cwd: /f/hand/技术文档/temp/demo
+###############################################################
+
+== 1. local master state ==
+$ git rev-parse HEAD
+073ab138144268363f43cd3c8858c3b5742362b4
+$ git rev-parse HEAD^{tree}
+21095c8fa3f57803fbee0831259875b8ad4bf08e
+$ git cat-file -p HEAD | head -3
+tree 21095c8fa3f57803fbee0831259875b8ad4bf08e
+parent f555ffb595e72d5a464db17943f2d16fe3cce0e1
+author backend-forge <forge@atoms-demo.local> 1797425787 +0700
+$ git log --oneline -2
+073ab13 s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+f555ffb s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence (master push blocked pending approval)
+$ git status --porcelain (empty == clean)
+
+== 2. a plain 'git ls-remote' from this workstation (expected to fail: github.com:443 unreachable) ==
+$ timeout 60 git -c credential.helper= ls-remote origin refs/heads/master
+fatal: unable to access 'https://github.com/MillhouseManastorm1/atoms-demo.git/': Failed to connect to github.com:443 after 21498 ms: Could not connect to server
+exit=128
+$ curl -s -m 20 -o /dev/null -w '%{http_code}' https://github.com
+http=000
+
+== 3. remote refs read over the GitHub REST API (api.github.com IS reachable from here) ==
+$ curl https://api.github.com/repos/MillhouseManastorm1/atoms-demo/git/refs/heads/master
+"ref": "refs/heads/master"
+"sha": "073ab138144268363f43cd3c8858c3b5742362b4"
+
+$ curl https://api.github.com/repos/MillhouseManastorm1/atoms-demo/git/refs/heads/feat/phase2-publish-memory
+"ref": "refs/heads/feat/phase2-publish-memory"
+"sha": "bcc13ade4631607f718fc7ec79fdb55657ebb6eb"
+
+$ curl https://api.github.com/repos/MillhouseManastorm1/atoms-demo/git/refs/tags/v1.0-submission
+"ref": "refs/tags/v1.0-submission"
+"sha": "cd5b6227503a950e1f370d6a2599f25d30e98385"
+"type": "tag"
+
+== 4. remote commit 073ab13 contents vs local HEAD (tree / parent / message) ==
+local  HEAD       = 073ab138144268363f43cd3c8858c3b5742362b4
+remote refs/master= 073ab138144268363f43cd3c8858c3b5742362b4
+  -> SHA MATCH
+local  tree       = 21095c8fa3f57803fbee0831259875b8ad4bf08e
+remote tree       = 21095c8fa3f57803fbee0831259875b8ad4bf08e
+  -> TREE MATCH (identical content)
+local  parent     = f555ffb595e72d5a464db17943f2d16fe3cce0e1
+remote parent     = f555ffb595e72d5a464db17943f2d16fe3cce0e1
+  -> PARENT MATCH
+local  subject    = s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+remote subject    = s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+  -> MESSAGE MATCH
+
+== 5. tag v1.0-submission must still resolve to 26bb507, and must not have been pushed ==
+$ git tag -l
+v1.0-submission
+$ git tag -l --points-at 26bb507
+v1.0-submission
+$ git rev-parse 26bb507
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+$ git rev-parse cd5b622^{commit}
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+$ git cat-file -t cd5b622
+tag
+local  tag object = cd5b6227503a950e1f370d6a2599f25d30e98385
+remote tag object = cd5b6227503a950e1f370d6a2599f25d30e98385
+  -> TAG OBJECT MATCH (tag not moved)
+
+== 6. the push was a fast-forward, not a force (26bb507 is an ancestor of HEAD) ==
+26bb507 is an ancestor of HEAD: YES (fast-forward)
+$ git rev-list --count 26bb507..HEAD
+20
+$ git reflog master | head -4
+073ab13 master@{0}: commit: s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+f555ffb master@{1}: commit: s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence (master push blocked pending approval)
+0a3abea master@{2}: commit (amend): S15-12b: ZIP download verdict (not a product defect) + repeatable export re-run
+fbf762e master@{3}: commit: S15-12b: ZIP download verdict (not a product defect) + repeatable export re-run
+
+== 7. public recheck http://119.28.7.15 (read-only) ==
+$ curl http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":5,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":3771,"timestamp":"2026-12-16T13:06:45.595Z","requestId":"badc0285-e85d-4c7b-8529-4fc65b2bf46f"}
+http=200 time_total=0.065517s
+
+$ curl http://119.28.7.15/p/rULEL0TYfvMJ5oEX
+http=200 size=20871 time_total=0.509583s
+<title>Crewboard 2026 — internal talk tracker · Atoms Demo</title>
+HTTP/1.1 200 OK
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+
+== 8. repo hygiene ==
+$ git check-ignore -v F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full-2.log
+fatal: F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full-2.log: 'F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full-2.log' is outside repository at 'F:/hand/技术文档/temp/demo'
+$ grep -n 'helper\|credential' .git/config (expect no match)
+grep_exit=1 (1 == no match)
+
+== END 2026-12-16T13:06:47Z ==

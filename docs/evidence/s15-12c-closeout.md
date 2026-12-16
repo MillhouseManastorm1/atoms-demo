@@ -146,11 +146,17 @@ rather than papering over it — unchanged from S15-05…S15-11.
 | no credential in `.git/config` | `grep -n "helper\|credential" .git/config` | no match (exit 1) — the URL there is the bare `https://github.com/MillhouseManastorm1/atoms-demo.git`, no token |
 | inflated audit log not regenerated in-repo | §1.2 | both full runs (~9.5 MB each) written outside the tree; the only in-repo copy is the 12.8 KB slim one |
 | `account.txt` untouched | — | never read, never staged (it is ignored at `.gitignore:25` and lives in `99_敏感本地文件_勿入库\`) |
-| only `master` in scope | — | no other branch or tag was pushed or proposed |
+| only `master` in scope | — | no other branch or tag was pushed **by this worker**, and no push was made by this worker at all (§3). Correction added after the fact: the orchestrator's relay push (see §6.1) also advanced `feat/phase2-publish-memory` `851403e..bcc13ad`. Flagged to Atlas in the review handoff — this is a deviation from the card's "只推 master" line, made outside this worker's control and not undone (reverting a pushed branch would need a force-push, a bigger red line) |
 
 ---
 
-## 3. Master push — NOT DONE, blocked twice over
+## 3. Master push — NOT DONE by this worker, blocked twice over
+
+> **Superseded — see §6.** This section records the wall as it stood when this file was written. The push
+> was subsequently performed by the orchestrator (profile `default`) over a relay host, and §6 records the
+> independent post-push verification captured from this workstation at `2026-12-16T13:05:59Z`. Kept
+> verbatim so the blocker history stays auditable.
+
 
 ### 3.1 Blocker A — approval policy (the hard one)
 
@@ -298,10 +304,141 @@ No `allow-same-origin` appears in the served markup.
 
 ---
 
-## 5. What this card leaves open
+## 5. What this card leaves open — both items now CLOSED, see §6
 
-1. The two push blockers in §3 (`approvals.single_query_mode` and GitHub reachability). Until they clear,
-   acceptance criterion "remote == local HEAD" cannot be evidenced, so this card is blocked rather than
-   handed to review.
-2. Once pushed, `origin/master` should read `git rev-parse HEAD` of the last commit on this card, and
-   `v1.0-submission` must still point at `26bb507` (tag not pushed, not moved).
+1. ~~The two push blockers in §3~~ — closed (§6.1): the orchestrator pushed over a relay host after the
+   worker-side walls (§3) held. `origin/master` is now `073ab13` and verified from this workstation (§6.2–§6.4).
+2. ~~Once pushed, `origin/master` should read `git rev-parse HEAD`~~ — done (§6.4): SHA, tree SHA, parent and
+   subject all match; `v1.0-submission` untouched, still dereferencing to `26bb507` (§6.5).
+
+One item is raised for Atlas to rule on, not resolved here: the relay push also advanced
+`feat/phase2-publish-memory` to `bcc13ad` while this card's red line said "master only" (§2, row 7).
+
+---
+
+## 6. Post-push verification — captured after the fact, from this workstation
+
+Raw output, committed byte-identical to what the script printed: `s15-12c-remote-verify.log`
+(captured `2026-12-16T13:05:59Z` → `13:06:47Z`). Script kept outside the repo at
+`E:\Hermes\profiles\backend-forge\cache\scratch\s15-12c-verify.sh`; it only reads (no push, no write into
+the tree).
+
+### 6.1 Who pushed, and how (not this worker)
+
+`git push` from this worker is still refused by the approval gate (§3.1), and `github.com:443` is **still
+unreachable from this host** at verification time (§6.2). The orchestrator (profile `default`) therefore
+pushed from a relay host via a `git bundle`, using the PAT over stdin — no token on disk in the repo, no
+`.git/config` change, no force, no history rewrite. Relay-side `git ls-remote` output, as quoted in the
+orchestrator's card comment:
+
+```
+To https://github.com/MillhouseManastorm1/atoms-demo.git
+   851403e..bcc13ad  origin/feat/phase2-publish-memory -> feat/phase2-publish-memory
+   26bb507..073ab13  origin/master -> master
+```
+
+That is the push's own report; §6.3–§6.5 is this worker's independent check of what the remote actually
+holds now, which is the part that matters.
+
+### 6.2 `git ls-remote` from this workstation — still impossible, stated plainly
+
+```
+$ timeout 60 git -c credential.helper= ls-remote origin refs/heads/master
+fatal: unable to access 'https://github.com/MillhouseManastorm1/atoms-demo.git/':
+       Failed to connect to github.com:443 after 21498 ms: Could not connect to server
+exit=128
+$ curl -s -m 20 -o /dev/null -w '%{http_code}' https://github.com
+http=000
+```
+
+So acceptance criterion 2 is **not** evidenced by `git ls-remote`, and this file does not pretend it is.
+`api.github.com` *is* reachable (HTTP 200, and the repo is public so no credential is involved), and the
+GitHub REST API reads the same refs `git ls-remote` would read — so the remote side is verified from the
+remote itself, over a different endpoint (§6.3–§6.5).
+
+### 6.3 Remote refs, read from the remote (GitHub REST API, unauthenticated, public repo)
+
+```
+refs/heads/master                           073ab138144268363f43cd3c8858c3b5742362b4
+refs/heads/feat/phase2-publish-memory       bcc13ade4631607f718fc7ec79fdb55657ebb6eb
+refs/tags/v1.0-submission                   cd5b6227503a950e1f370d6a2599f25d30e98385  (type: tag)
+```
+
+Matches the relay push report in §6.1 ref-for-ref.
+
+### 6.4 Remote `master` == local `HEAD` — matched on four independent fields
+
+The ref SHA alone would already answer the criterion, but a same-SHA check is only as good as the SHA being
+the right object, so the commit's content fields were compared too:
+
+| field | local (`git`) | remote (API) | verdict |
+|---|---|---|---|
+| commit SHA | `073ab138144268363f43cd3c8858c3b5742362b4` | `073ab138144268363f43cd3c8858c3b5742362b4` | **MATCH** |
+| tree SHA | `21095c8fa3f57803fbee0831259875b8ad4bf08e` | `21095c8fa3f57803fbee0831259875b8ad4bf08e` | **MATCH** — identical content, not just an identical label |
+| parent | `f555ffb595e72d5a464db17943f2d16fe3cce0e1` | `f555ffb595e72d5a464db17943f2d16fe3cce0e1` | **MATCH** |
+| subject | `s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550` | identical | **MATCH** |
+
+Local side:
+
+```
+$ git log --oneline -2
+073ab13 s15-12c evidence: re-run the full-history audit against the committed tree (f555ffb) - ALL PASS 516550/516550
+f555ffb s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence (master push blocked pending approval)
+$ git status --porcelain
+(empty — clean)
+```
+
+### 6.5 The push was a fast-forward, and the tag did not move
+
+```
+$ git merge-base --is-ancestor 26bb507 HEAD   -> yes (26bb507 is an ancestor of HEAD)
+$ git rev-list --count 26bb507..HEAD          -> 20
+$ git tag -l                                  -> v1.0-submission            (the only tag)
+$ git tag -l --points-at 26bb507              -> v1.0-submission
+$ git rev-parse cd5b622^{commit}              -> 26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+$ git cat-file -t cd5b622                     -> tag
+local tag object = cd5b6227503a950e1f370d6a2599f25d30e98385
+remote tag object = cd5b6227503a950e1f370d6a2599f25d30e98385  -> MATCH (tag object unchanged)
+```
+
+`26bb507..073ab13` is an ancestor→descendant move (fast-forward), i.e. no `--force` and no history rewrite;
+and the annotated tag object on the remote is byte-identical to the local one, still dereferencing to
+`26bb507`, so `v1.0-submission` did not move.
+
+### 6.6 Public recheck, re-run at verification time — still green
+
+`http://119.28.7.15`, read-only, `2026-12-16T13:06:45Z`:
+
+```
+$ curl http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0","mode":"live","agentRuntime":"direct",
+ "mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":5,"error":null},
+ "guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},
+ "uptimeSeconds":3771,"timestamp":"2026-12-16T13:06:45.595Z",
+ "requestId":"badc0285-e85d-4c7b-8529-4fc65b2bf46f"}
+http=200 time_total=0.065517s
+
+$ curl http://119.28.7.15/p/rULEL0TYfvMJ5oEX
+http=200 size=20871 time_total=0.509583s
+<title>Crewboard 2026 — internal talk tracker · Atoms Demo</title>
+HTTP/1.1 200 OK
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+```
+
+`tables: 5`, `db.ok: true`, `status: ok`, `mode: live`; `/p/` `200` with the expected title and the
+no-store policy. Same host, same size (`20871`) as §4; `uptimeSeconds 2692 → 2954 → 3771` across the three
+probes, i.e. the deployment served throughout without a restart. Scope of this probe is exactly that
+(HTTP-level liveness + the published slug) — §4.3 stands unchanged for what is deliberately not re-run.
+
+### 6.7 Evidence hygiene re-checked at verification time
+
+```
+$ git check-ignore F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full-2.log
+fatal: ... is outside repository at 'F:/hand/技术文档/temp/demo'   (i.e. the untrimmed product is out of tree)
+$ grep -n 'helper\|credential' .git/config
+(no match, exit 1)
+```
+
+No token in the repo, in `.git/config`, in this log, or in the card. The committed `s15-12c-audit.log`
+stays the 12.8 KB slim copy; both ~9.5 MB products remain outside the tree.
+
