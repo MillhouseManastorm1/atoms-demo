@@ -1,0 +1,180 @@
+T1-02 DoD evidence — project data API over real HTTP against a real PostgreSQL
+Server:  next dev on http://127.0.0.1:3106 (DATABASE_URL=postgresql://postgres@127.0.0.1:55435/atoms_t1_02b, MOCK_LLM=1)
+Started: 2026-12-16T18:04:32.327Z
+
+==============================================================================
+1. Two isolated workspaces (§T1-D6 cross-workspace 404)
+==============================================================================
+PASS  workspace A bootstraps
+      {"status":200,"seeded":true}
+PASS  workspace B is a different workspace
+      {"a":"w_d25770ac-b43a-4e37-b13f-8ce68a14950d","b":"w_b36c873a-0a16-486c-a844-9d8e1017ded5"}
+PASS  workspace A creates a probe project
+      {"status":201,"projectId":"p_6a08683e-abd8-44fd-9e74-67539be37aeb"}
+PASS  two more probe projects exist for the quota blocks
+      {"projectQuota":"p_a1e0ac6b-8cfe-4abc-adea-7613761cb36c","projectColl":"p_bc39ca63-942b-4768-85de-2f1262230951"}
+
+==============================================================================
+2. Workspace data API — create / list / overview / patch / delete
+==============================================================================
+PASS  GET /data on an empty project is an empty census
+      {"status":200,"body":{"scope":"preview","totalRecords":0,"collectionCount":0,"limits":{"records":500,"collections":10,"dataBytes":16384,"listLimit":100},"collections":[]}}
+PASS  the overview carries the §T1-D5 ceilings the UI renders
+      {"records":500,"collections":10,"dataBytes":16384,"listLimit":100}
+PASS  POST /data/todos creates a record with 201
+      {"status":201,"body":{"scope":"preview","collection":"todos","record":{"id":"rec_7745752d-c9e5-4081-8858-1e1f4b52de2d","collection":"todos","data":{"done":false,"title":"buy milk"},"createdAt":"2026-12-16T18:04:39.834Z","updatedAt":"2026-12-16T18:04:39.834Z"}}}
+PASS  the stored record envelope is { id, collection, data, createdAt, updatedAt }
+      {"id":"rec_7745752d-c9e5-4081-8858-1e1f4b52de2d","collection":"todos","data":{"done":false,"title":"buy milk"},"createdAt":"2026-12-16T18:04:39.834Z","updatedAt":"2026-12-16T18:04:39.834Z"}
+PASS  the record id has the rec_ prefix
+      rec_7745752d-c9e5-4081-8858-1e1f4b52de2d
+PASS  GET /data/todos lists it back with scope=preview and limit=50
+      {"status":200,"body":{"scope":"preview","collection":"todos","limit":50,"records":[{"id":"rec_7745752d-c9e5-4081-8858-1e1f4b52de2d","collection":"todos","data":{"done":false,"title":"buy milk"},"createdAt":"2026-12-16T18:04:39.834Z","updatedAt":"2026-12-16T18:04:39.834Z"}]}}
+PASS  GET /data now reports one collection with one record
+      [{"collection":"todos","count":1,"latestAt":"2026-12-16T18:04:39.834Z"}]
+PASS  PATCH merges shallowly (title kept, done flipped) and bumps updatedAt
+      {"status":200,"record":{"id":"rec_7745752d-c9e5-4081-8858-1e1f4b52de2d","collection":"todos","data":{"done":true,"title":"buy milk"},"createdAt":"2026-12-16T18:04:39.834Z","updatedAt":"2026-12-16T18:04:43.437Z"}}
+PASS  PATCH of an unknown record id is 404 NOT_FOUND
+      {"status":404,"code":"NOT_FOUND"}
+PASS  DELETE returns the confirmation for the deleted id
+      {"status":200,"body":{"scope":"preview","deleted":{"id":"rec_7745752d-c9e5-4081-8858-1e1f4b52de2d","collection":"todos"}}}
+PASS  deleting it again is 404
+      NOT_FOUND
+
+==============================================================================
+3. Validation: §T1-D5 ceilings and §T1-D3 write scope
+==============================================================================
+PASS  uppercase collection is 400
+      collection must match /^[a-z0-9_-]{1,40}$/ (lowercase letters, digits, underscore or dash).
+PASS  41-character collection is 400
+      collection must match /^[a-z0-9_-]{1,40}$/ (lowercase letters, digits, underscore or dash).
+PASS  a body without `data` is 400
+      data must be a JSON plain object.
+PASS  `data` as an array is 400 (plain object required)
+      data must be a JSON plain object.
+PASS  a `__proto__` key is 400
+      data must not contain the reserved key "__proto__".
+PASS  exactly 16 KB is accepted (201)
+      {"status":201,"bytes":16384}
+PASS  one byte over 16 KB is 400 with the byte count
+      {"status":400,"details":{"bytes":16385,"limit":16384}}
+PASS  the workspace API refuses to write scope='public' (§T1-D3) with 400
+      The workspace data API writes scope='preview' only (§T1-D3); read the public domain with GET ?scope=public.
+PASS  GET ?scope=draft is 400
+      scope must be "preview" or "public".
+PASS  GET ?limit=abc is 400
+      limit must be a positive integer, got "abc".
+PASS  GET ?limit=1000 is clamped to 100 (§T1-D5)
+      {"status":200,"limit":100}
+PASS  a 121-character recordId is 400
+      recordId must be 1..120 characters.
+
+==============================================================================
+4. §T1-D6 CSRF: cross-site writes are 403 and change nothing
+==============================================================================
+PASS  cross-site Origin POST is 403 FORBIDDEN
+      {"status":403,"code":"FORBIDDEN","message":"Cross-site request rejected: cross-origin Origin header (https://evil.example !== http://127.0.0.1:3106)."}
+PASS  a write with no Origin and no Referer is 403
+      Cross-site request rejected: missing Origin and Referer headers.
+PASS  a cross-site Referer is 403
+      Cross-site request rejected: cross-origin Referer header (https://evil.example !== http://127.0.0.1:3106).
+PASS  the three forged writes created nothing
+      {"before":0,"after":0}
+PASS  cross-site DELETE is 403 (CSRF runs before the row lookup)
+      Cross-site request rejected: cross-origin Origin header (https://evil.example !== http://127.0.0.1:3106).
+
+==============================================================================
+5. §T1-D6 cross-workspace project ids are 404
+==============================================================================
+PASS  workspace B's GET on A's project is 404
+      Project not found in this workspace.
+PASS  workspace B's list on A's project is 404
+      Project not found in this workspace.
+PASS  workspace B's POST to A's project is 404
+      Project not found in this workspace.
+PASS  workspace B's PATCH on A's project is 404
+      Project not found in this workspace.
+PASS  workspace B's DELETE on A's project is 404
+      Project not found in this workspace.
+PASS  a same-origin write without a workspace cookie is 401
+      {"status":401,"code":"UNAUTHORIZED"}
+PASS  a write with no cookie AND no Origin/Referer is 403 (CSRF is checked before the session)
+      {"status":403,"code":"FORBIDDEN"}
+
+==============================================================================
+6. §T1-D3 preview and public never mix (same project, both domains)
+==============================================================================
+PASS  a workspace write lands in preview
+      {"status":201,"scope":"preview"}
+PASS  publishing the probe project yields a slug
+      {"status":200,"slug":"G4GrWLCX0ttP7VOe"}
+PASS  the public API sees ZERO preview records (§T1-D3)
+      {"status":200,"body":{"scope":"public","collection":"notes","limit":50,"records":[]}}
+PASS  an anonymous visitor can write the public domain (201)
+      {"status":201,"body":{"scope":"public","collection":"notes","record":{"id":"rec_b623b463-f9e7-44c7-8e0c-d91b9e2147c7","collection":"notes","data":{"domain":"public"},"createdAt":"2026-12-16T18:04:51.917Z","updatedAt":"2026-12-16T18:04:51.917Z"}}}
+PASS  the public API now sees exactly the public record
+      [{"id":"rec_b623b463-f9e7-44c7-8e0c-d91b9e2147c7","collection":"notes","data":{"domain":"public"},"createdAt":"2026-12-16T18:04:51.917Z","updatedAt":"2026-12-16T18:04:51.917Z"}]
+PASS  the workbench reads BOTH domains, each showing only its own rows
+      {"preview":[{"domain":"preview"}],"public":[{"domain":"public"}]}
+PASS  the workspace API cannot patch a public record (404, no cross-domain write)
+      {"status":404,"code":"NOT_FOUND"}
+PASS  the workspace API cannot delete a public record (404)
+      NOT_FOUND
+PASS  the public record survived both cross-domain attempts untouched
+      [{"id":"rec_b623b463-f9e7-44c7-8e0c-d91b9e2147c7","collection":"notes","data":{"domain":"public"},"createdAt":"2026-12-16T18:04:51.917Z","updatedAt":"2026-12-16T18:04:51.917Z"}]
+      DB-level split for this project: preview=2 public=1
+
+==============================================================================
+7. §T1-D6 public write defenses and the inactive-slug 404
+==============================================================================
+PASS  a cross-site public write is 403
+      Cross-site request rejected: cross-origin Origin header (https://evil.example !== http://127.0.0.1:3106).
+PASS  an unknown slug is 404
+      Published app not found.
+PASS  a malformed slug is 404
+      Published app not found.
+PASS  the project can be unpublished
+      {"status":200,"isActive":false}
+PASS  after unpublish, the public GET is 404
+      {"status":404,"code":"NOT_FOUND"}
+PASS  after unpublish, the public POST is 404
+      NOT_FOUND
+PASS  republish reuses the slug and the public records are still there
+      {"slug":"G4GrWLCX0ttP7VOe","slugAgain":"G4GrWLCX0ttP7VOe","records":1}
+
+==============================================================================
+8. §T1-D5 quotas over HTTP: 500 records and 10 collections → 409
+==============================================================================
+      seeded 499 rows directly into postgres for p_a1e0ac6b-8cfe-4abc-adea-7613761cb36c (the quota test would otherwise need 500 writes, more than the 60/hour budget)
+PASS  the 500th record is accepted (201)
+      {"status":201}
+PASS  the 501st record is 409 CONFLICT
+      {"status":409,"message":"This preview data store already holds 500 records (limit 500). Delete some before adding more."}
+PASS  the 409 left the row count at exactly 500
+      {"n":500}
+PASS  the same project's PUBLIC domain still has its own quota (201)
+      {"status":201,"body":"public"}
+      seeded one row into each of 10 collections for p_bc39ca63-942b-4768-85de-2f1262230951
+PASS  an existing collection is still writable at the 10-collection cap (201)
+      201
+PASS  an 11th collection is 409 CONFLICT
+      {"status":409,"message":"This preview data store already holds 10 collections (limit 10). Delete one before creating another."}
+
+==============================================================================
+9. §T1-D6 rate limit: 60 writes/hour per IP, writes only
+==============================================================================
+PASS  exactly 60 writes are accepted from one IP, the 61st is 429 RATE_LIMITED
+      {"accepted":60,"firstRefusal":{"at":61,"status":429,"code":"RATE_LIMITED","message":"Too many data write requests from this IP: 60 in the last hour (limit 60)."}}
+PASS  reads from the exhausted IP still work (the budget is a write budget)
+      {"status":200,"records":60}
+PASS  a cross-site write is still 403 — not 429 — once the budget is spent (CSRF runs first)
+      {"status":403,"code":"FORBIDDEN"}
+
+==============================================================================
+10. Summary
+==============================================================================
+
+Cache-Control: no-store present on 125/125 API responses.
+PASS  every API response carried Cache-Control: no-store
+      {"ok":125,"checked":125}
+
+RESULT: 65 passed, 0 failed

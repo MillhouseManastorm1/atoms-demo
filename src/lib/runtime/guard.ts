@@ -343,13 +343,16 @@ export function assertSameOrigin(req: Request): void {
 export type IpRateLimiterConfig = {
   limitPerHour: () => number;
   now: () => number;
+  /** What the refusal message calls the operation (e.g. `remix`, `data write`). */
+  label: string;
 };
 
 /**
  * Synchronous sliding-window per-IP rate limiter (1-hour window).
  *
  * Used by anonymous public write endpoints (`POST /api/public/publications/[slug]/remix`,
- * frozen contract §D6: 20 requests/hour per IP).
+ * frozen contract §D6: 20 requests/hour per IP) and by every project-data write
+ * (frozen contract §T1-D6: 60 writes/hour per IP).
  */
 export class SlidingWindowIpLimiter {
   private readonly config: IpRateLimiterConfig;
@@ -359,6 +362,7 @@ export class SlidingWindowIpLimiter {
     this.config = {
       limitPerHour: config.limitPerHour ?? publicRemixRateLimitPerHour,
       now: config.now ?? (() => Date.now()),
+      label: config.label ?? 'remix',
     };
   }
 
@@ -373,7 +377,7 @@ export class SlidingWindowIpLimiter {
       this.buckets.set(key, fresh);
       throw new AppError(
         'RATE_LIMITED',
-        `Too many remix requests from this IP: ${fresh.length} in the last hour (limit ${limit}).`,
+        `Too many ${this.config.label} requests from this IP: ${fresh.length} in the last hour (limit ${limit}).`,
       );
     }
     fresh.push(now);
@@ -401,3 +405,43 @@ export class SlidingWindowIpLimiter {
 export const publicRemixGuard = new SlidingWindowIpLimiter({
   limitPerHour: publicRemixRateLimitPerHour,
 });
+
+/* -------------------------------------------------------------------------- */
+/* Tier 1 §T1-D6: project-data write CSRF + IP rate limiter (60 writes/hour)   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Frozen contract §T1-D6 — every `POST` / `PATCH` / `DELETE` against
+ * `/api/projects/:id/data/**` or `/api/public/publications/:slug/data/**` spends
+ * one slot of this budget per client IP, one hour wide.
+ *
+ * The number is a contract constant, not a tunable: unlike `RUN_RATE_LIMIT_PER_HOUR`
+ * there is no environment variable behind it, so no deployment can widen §T1-D5's
+ * abuse ceiling by accident. A test that needs a different budget constructs its
+ * own `SlidingWindowIpLimiter`.
+ */
+export const DATA_WRITE_RATE_LIMIT_PER_HOUR = 60;
+
+/** Process-wide project-data write limiter (60/hour per IP, §T1-D6). */
+export const dataWriteGuard = new SlidingWindowIpLimiter({
+  limitPerHour: () => DATA_WRITE_RATE_LIMIT_PER_HOUR,
+  label: 'data write',
+});
+
+/**
+ * The two defenses §T1-D6 requires on a data write, in the order that makes them
+ * add up:
+ *
+ *   1. same-origin `Origin` / `Referer` check — a forged cross-site write is
+ *      refused with `403` **before** it can spend IP budget, so an attacker
+ *      cannot burn a victim's hourly allowance from another site;
+ *   2. per-IP sliding window — `429` once 60 writes have been accepted in the
+ *      last hour.
+ *
+ * Callers run this before any database work: a rejected write never opens a
+ * transaction.
+ */
+export function guardDataWrite(req: Request): void {
+  assertSameOrigin(req);
+  dataWriteGuard.consume(extractClientIp(req));
+}

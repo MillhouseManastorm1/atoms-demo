@@ -1,0 +1,47 @@
+T1-02 index evidence — the SQL the API emits, and how PostgreSQL plans it
+Database: postgresql://postgres@127.0.0.1:55435/atoms_t1_02b
+Started:  2026-12-16T18:06:09.001Z
+
+=== §A. What the app really sends (log_statement = all) ===
+GET http://127.0.0.1:3106/api/public/publications/G4GrWLCX0ttP7VOe/data/notes?limit=100 -> 200, 1 record(s)
+
+statements logged during that one request:
+  2026-12-16 22:36:09.263 +0430 [20660] LOG:  execute pkjrgi9maf1:
+  2026-12-16 22:36:09.270 +0430 [20660] LOG:  execute <unnamed>: select "project_id" from "publications" where ("publications"."slug" = $1 and "publications"."is_active" = $2) limit $3
+  2026-12-16 22:36:09.276 +0430 [20660] LOG:  execute <unnamed>: select "id", "project_id", "scope", "collection", "data_json", "created_at", "updated_at" from "project_records" where ("project_records"."project_id" = $1 and "project_records"."scope" = $2 and "project_records"."collection" = $3) order by "project_records"."created_at" desc nulls first limit $4
+
+the listing statement the app emitted:
+  2026-12-16 22:36:09.276 +0430 [20660] LOG:  execute <unnamed>: select "id", "project_id", "scope", "collection", "data_json", "created_at", "updated_at" from "project_records" where ("project_records"."project_id" = $1 and "project_records"."scope" = $2 and "project_records"."collection" = $3) order by "project_records"."created_at" desc nulls first limit $4
+
+PASS  the app orders by "created_at" desc nulls first
+PASS  the app filters on project_id + scope + collection (all three appear: project_id, scope, collection)
+PASS  the app limits the row count in SQL (not in JS)
+
+=== §B. How PostgreSQL plans that statement (20 000 rows) ===
+seeded rows per (scope, collection):
+  preview/bulk: 10667
+  preview/other: 2667
+  public/bulk: 5333
+  public/other: 1333
+
+EXPLAIN (ANALYZE, BUFFERS):
+  Limit  (cost=0.41..13.25 rows=100 width=59) (actual time=0.031..0.080 rows=100.00 loops=1)
+    Buffers: shared hit=7
+    ->  Index Scan using project_records_project_scope_collection_created_idx on project_records  (cost=0.41..1391.80 rows=10842 width=59) (actual time=0.029..0.067 rows=100.00 loops=1)
+          Index Cond: ((project_id = 'p_explain_c07rmr'::text) AND (scope = 'preview'::text) AND (collection = 'bulk'::text))
+          Index Searches: 1
+          Buffers: shared hit=7
+  Planning:
+    Buffers: shared hit=23
+  Planning Time: 0.260 ms
+  Execution Time: 0.105 ms
+
+PASS  the plan is an index scan
+PASS  it is the (project_id, scope, collection, created_at DESC) index
+PASS  no Sort node is added
+
+indexes on project_records (as PostgreSQL records them):
+  CREATE UNIQUE INDEX project_records_pkey ON public.project_records USING btree (id)
+  CREATE INDEX project_records_project_scope_collection_created_idx ON public.project_records USING btree (project_id, scope, collection, created_at DESC)
+
+log_statement reset to none.
