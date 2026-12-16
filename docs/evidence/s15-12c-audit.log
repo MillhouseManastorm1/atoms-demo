@@ -1,10 +1,10 @@
 # M5 full-history secret audit (blueprint v4.1 section 7.2)
-# at: 2026-12-16T12:46:37.489Z
+# at: 2026-12-16T12:53:43.435Z
 # host: win32 x64 / node v22.23.1
 # repo: F:\hand\技术文档\temp\demo
-# head: 0a3abea503cbb94f1cca1d214b3aac5a80e9779e S15-12b: ZIP download verdict (not a product defect) + repeatable export re-run
-# commits (all refs): 46
-# tracked files: 352
+# head: f555ffb595e72d5a464db17943f2d16fe3cce0e1 s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence (master push blocked pending approval)
+# commits (all refs): 47
+# tracked files: 355
 # pattern source: F:\hand\技术文档\temp\_m5audit\patterns.txt (outside the repo; echoed masked below)
 # pattern: (sk-|api_key|password|github_pat_|ghp_|[REDACTED]|[REDACTED]|[REDACTED])
 # pattern alternatives: 5 neutral + 3 personal-data (masked in this log, zero-tolerance)
@@ -14,23 +14,24 @@
 --- $ git status --short
 (clean worktree)
 --- $ git rev-list --all --count
-46
+47
 
 === 1. literal v4.1 pattern over the working tree ===
 --- $ git grep -n -I -i -E "<pattern>" -- .
-hits: 28926
---- (trimmed) the 28927 matched lines above are omitted from this committed copy.
+hits: 28933
+--- (trimmed) the 28934 matched lines above are omitted from this committed copy.
 --- Reason: this script re-scans every committed evidence log, so publishing the hit
 --- lines enlarges each milestone log and the next audit section 1 input with it
---- (self-scan amplification: the untrimmed run is 29135 lines). Section 3
+--- (self-scan amplification: the untrimmed run is 29145 lines). Section 3
 --- adjudicates every one of those hits; the untrimmed log is kept OUTSIDE the repo at
----   F:\hand\技术文档\temp\_m5audit-out\s15-12c-audit-full.log
+---   F:\hand\技术文档\temp\_m5audit-out\s15-12c-audit-full-2.log
 --- Same treatment as S15-05 / S15-06 / S15-07 / S15-11. No other byte of this log is
 --- altered: the header, section 0, sections 2-7 and the verdict are copied verbatim.
 === 2. literal v4.1 pattern over every commit in every ref ===
---- $ git grep -n -I -i -E "<pattern>" $(git rev-list --all)   # 46 commits
-hits: 458684 at distinct paths: 30
+--- $ git grep -n -I -i -E "<pattern>" $(git rev-list --all)   # 47 commits
+hits: 487617 at distinct paths: 32
 --- per commit (proves every commit was walked, not just the tip)
+  f555ffb 2026-12-16 s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence (master push blocked pending approval) -> hits=28933
   0a3abea 2026-12-16 S15-12b: ZIP download verdict (not a product defect) + repeatable export re-run -> hits=28926
   132f205 2026-12-16 S15-12 evidence: publish-loop README section + public acceptance artifacts -> hits=28926
   84ae486 2026-12-16 S15-12: composer aria-label + acceptance harness for the production chain -> hits=28925
@@ -100,6 +101,8 @@ hits: 458684 at distinct paths: 30
   docs/evidence/s15-06-audit.log
   docs/evidence/s15-07-audit.log
   docs/evidence/s15-11-audit.log
+  docs/evidence/s15-12c-audit.log
+  docs/evidence/s15-12c-closeout.md
   package-lock.json
   scripts/hermes-provider.mjs
   scripts/m4-secret-scan.sh
@@ -110,14 +113,14 @@ hits: 458684 at distinct paths: 30
   src/lib/runtime/llm-client.ts
 
 === 3. adjudication of every distinct hit (residual must be 0) ===
-total matching lines adjudicated: 487610 / 487610
+total matching lines adjudicated: 516550 / 516550
 personal-data hits among them (never adjudicable, counted as residual): 0
-  269346  documentation prose with no value (evidence logs and README discussing secret handling)
-  170455  env-var-name-only (the pattern matched an identifier, no value follows)
-  17627  pattern-description prose (a scan log quoting the pattern it searched for)
-  23572  placeholder value (allowlisted non-secret literal)
-    730  source code referencing a variable name (src/, scripts/)
-   5880  word-boundary false positive (e.g. "queue-microtask" contains sk-)
+  285370  documentation prose with no value (evidence logs and README discussing secret handling)
+  180559  env-var-name-only (the pattern matched an identifier, no value follows)
+  18672  pattern-description prose (a scan log quoting the pattern it searched for)
+  24969  placeholder value (allowlisted non-secret literal)
+    752  source code referencing a variable name (src/, scripts/)
+   6228  word-boundary false positive (e.g. "queue-microtask" contains sk-)
 unadjudicated: 0
 
 === 3b. personal-data alternatives — zero tolerance, worktree AND every commit ===
@@ -130,26 +133,26 @@ count is zero. Alternatives are labelled by index; their values are never echoed
 personal-data total: 0
 
 === 4. value-shaped scan (real credential shapes only) — must be zero ===
-  openai-style key: confirmed hits = 0   (candidates via -F 'sk-': 58735)
-  github classic pat: confirmed hits = 0   (candidates via -F 'ghp_': 29370)
-  github fine-grained pat: confirmed hits = 0   (candidates via -F 'github_pat_': 29370)
-  github oauth token: confirmed hits = 0   (candidates via -F 'gho_': 196)
-  slack token: confirmed hits = 0   (candidates via -F 'xox': 239)
-  aws access key id: confirmed hits = 0   (candidates via -F 'AKIA': 196)
-  jwt: confirmed hits = 0   (candidates via -F 'eyJ': 6064)
-  bearer header value: confirmed hits = 0   (candidates via -F 'Bearer ': 12026)
-  postgres url with inline password: confirmed hits = 0   (candidates via -F 'postgres': 115211)
-  pem private key: confirmed hits = 0   (candidates via -F '-----BEGIN ': 196)
+  openai-style key: confirmed hits = 0   (candidates via -F 'sk-': 62233)
+  github classic pat: confirmed hits = 0   (candidates via -F 'ghp_': 31121)
+  github fine-grained pat: confirmed hits = 0   (candidates via -F 'github_pat_': 31121)
+  github oauth token: confirmed hits = 0   (candidates via -F 'gho_': 209)
+  slack token: confirmed hits = 0   (candidates via -F 'xox': 253)
+  aws access key id: confirmed hits = 0   (candidates via -F 'AKIA': 209)
+  jwt: confirmed hits = 0   (candidates via -F 'eyJ': 6425)
+  bearer header value: confirmed hits = 0   (candidates via -F 'Bearer ': 12737)
+  postgres url with inline password: confirmed hits = 0   (candidates via -F 'postgres': 121944)
+  pem private key: confirmed hits = 0   (candidates via -F '-----BEGIN ': 209)
 value-shaped total: 0
 
 === 5. forbidden paths over the complete path history ===
---- $ git log --all --pretty=format: --name-only | sort -u   -> 352 distinct paths
+--- $ git log --all --pretty=format: --name-only | sort -u   -> 355 distinct paths
 --- $ ... | grep -E forbidden (real env files, account.txt, office documents)
   none
 --- the only .env* path ever tracked (a template, not a value file):
   .env.example
 --- $ git log --all --diff-filter=A --name-only | sort -u | wc -l   (paths ever added)
-352
+355
 
 === 6. .gitignore coverage ===
 --- $ cat .gitignore
@@ -209,7 +212,7 @@ repository, and the absence of the binary is stated rather than papered over.
 === verdict ===
   PASS  value-shaped secrets: 0 hit(s)
   PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
-  PASS  literal-pattern hits fully adjudicated: 487610/487610
+  PASS  literal-pattern hits fully adjudicated: 516550/516550
   PASS  no forbidden path in the complete path history (0 found)
   PASS  RESULT: ALL PASS
-# finished_at: 2026-12-16T12:47:17.721Z
+# finished_at: 2026-12-16T12:54:25.137Z

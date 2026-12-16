@@ -13,22 +13,33 @@ exact commands a human must run; nothing was routed around the block.
 
 ## 1. Final full-history audit — ALL PASS
 
-### 1.1 Run
+Two runs, on purpose: run #1 against the baseline tip (`0a3abea`), run #2 against the tree as committed by
+this card (`f555ffb`) — the S15-06 precedent ("re-run the secret audit against the committed tree"). The
+committed slim copy is **run #2**, i.e. the scan whose subject is what actually ships.
+
+### 1.1 Runs
 
 ```
-$ node scripts/m5-audit.mjs --out F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full.log
+$ node scripts/m5-audit.mjs --out F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full.log     # run #1
+$ node scripts/m5-audit.mjs --out F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full-2.log   # run #2
 ```
 
-| field | value |
-|---|---|
-| started | `2026-12-16T12:46:37.489Z` (finished `12:47:17.721Z`, ~40 s) |
-| host | `win32 x64 / node v22.23.1` |
-| repo | `F:\hand\技术文档\temp\demo` |
-| audited head | `0a3abea503cbb94f1cca1d214b3aac5a80e9779e` — S15-12b: ZIP download verdict … |
-| commits (all refs) | 46 |
-| tracked files | 352 |
-| worktree state during audit | `(clean worktree)` |
-| pattern source | `F:\hand\技术文档\temp\_m5audit\patterns.txt` (outside the repo, echoed masked) |
+| field | run #1 | run #2 — the committed copy |
+|---|---|---|
+| started / finished | `12:46:37.489Z` / `12:47:17.721Z` (~40 s) | `12:53:43.435Z` / `12:54:25.137Z` (~42 s) |
+| audited head | `0a3abea503cbb94f1cca1d214b3aac5a80e9779e` — S15-12b: ZIP download verdict … | `f555ffb595e72d5a464db17943f2d16fe3cce0e1` — s15-12c: final audit ALL PASS at 0a3abea + public recheck evidence … |
+| commits (all refs) | 46 | 47 |
+| tracked files | 352 | 355 |
+| worktree state during audit | `(clean worktree)` | `(clean worktree)` |
+| verdict | ALL PASS — 487,610/487,610 adjudicated | ALL PASS — 516,550/516,550 adjudicated |
+| untrimmed product | `s15-12c-audit-full.log` (§1.2) | `s15-12c-audit-full-2.log` (§1.2) |
+
+Both runs: host `win32 x64 / node v22.23.1`, repo `F:\hand\技术文档\temp\demo`, pattern source
+`F:\hand\技术文档\temp\_m5audit\patterns.txt` (outside the repo, echoed masked).
+
+Run #1 is not padding: when it ran, `0a3abea` was the tip and the three files this card adds did not yet
+exist, so it gives an uncontaminated baseline for the S15-12b tree. Run #2 then re-scans everything
+*including* those three files, and is what §1.3 quotes.
 
 ### 1.2 Artifacts — the product of this audit lives OUTSIDE the repository
 
@@ -37,12 +48,16 @@ M5. That mistake is not repeated: the audit was told to write outside the tree.
 
 | artifact | absolute path | size | lines |
 |---|---|---|---|
-| **untrimmed audit (the product)** | `F:\hand\技术文档\temp\_m5audit-out\s15-12c-audit-full.log` | 9,525,138 B | 29,135 |
-| committed slim copy | `docs/evidence/s15-12c-audit.log` | 12,553 B | 215 |
+| **untrimmed audit, run #1 (product)** | `F:\hand\技术文档\temp\_m5audit-out\s15-12c-audit-full.log` | 9,525,138 B | 29,135 |
+| **untrimmed audit, run #2 (product)** | `F:\hand\技术文档\temp\_m5audit-out\s15-12c-audit-full-2.log` | 9,526,214 B | 29,145 |
+| committed slim copy (= run #2) | `docs/evidence/s15-12c-audit.log` | 12,792 B | 219 |
 | public probe log (§4) | `F:\hand\技术文档\temp\_m5audit-out\s15-12c-public-probe.log` | 1,639 B | 30 |
 
-`git check-ignore` / `git ls-files` confirm the untrimmed product is not in the repository — it resolves
-outside the worktree:
+Line counts above are the logs' own ("the untrimmed run is N lines"); `wc -l` reports one less
+(29,134 / 29,144 / 218) because the final newline is not counted as a line.
+
+`git check-ignore` confirms the untrimmed product is not in the repository — it resolves outside the
+worktree (same answer for both full logs):
 
 ```
 $ git check-ignore -v F:/hand/技术文档/temp/_m5audit-out/s15-12c-audit-full.log
@@ -54,55 +69,67 @@ are removed (self-scan amplification — each committed evidence log becomes new
 section 1) and **every other byte is verbatim**. Parity was proven by diff, not asserted:
 
 ```
-$ diff <(sed -n '1,21p'  s15-12c-audit-full.log) <(sed -n '1,21p'  docs/evidence/s15-12c-audit.log)   -> identical
-$ diff <(sed -n '28949,$p' s15-12c-audit-full.log) <(sed -n '30,$p' docs/evidence/s15-12c-audit.log)   -> identical
+$ diff <(sed -n '1,21p'    s15-12c-audit-full-2.log) <(sed -n '1,21p'  docs/evidence/s15-12c-audit.log)   -> identical
+$ diff <(sed -n '28956,$p' s15-12c-audit-full-2.log) <(sed -n '30,$p' docs/evidence/s15-12c-audit.log)   -> identical
 ```
 
 so header + section 0 + section 1 heading/count, and sections 2→7 + verdict, are byte-identical; the only
-difference is the 28,927 omitted hit lines, replaced by an 8-line note naming the out-of-repo path.
+difference is the 28,934 omitted hit lines, replaced by an 8-line note naming the out-of-repo path.
 
-### 1.3 Verdict (copied verbatim from the committed copy)
+### 1.3 Verdict (copied verbatim from the committed copy — run #2 at `f555ffb`)
 
 ```
 === verdict ===
   PASS  value-shaped secrets: 0 hit(s)
   PASS  personal-data identifiers (name/phone shapes) in worktree + history: 0 hit(s)
-  PASS  literal-pattern hits fully adjudicated: 487610/487610
+  PASS  literal-pattern hits fully adjudicated: 516550/516550
   PASS  no forbidden path in the complete path history (0 found)
   PASS  RESULT: ALL PASS
-# finished_at: 2026-12-16T12:47:17.721Z
+# finished_at: 2026-12-16T12:54:25.137Z
 ```
 
 Adjudication split (section 3, residual must be 0):
 
 ```
-total matching lines adjudicated: 487610 / 487610
+total matching lines adjudicated: 516550 / 516550
 personal-data hits among them (never adjudicable, counted as residual): 0
-  269346  documentation prose with no value
-  170455  env-var-name-only
-   17627  pattern-description prose
-   23572  placeholder value (allowlisted non-secret literal)
-     730  source code referencing a variable name
-    5880  word-boundary false positive (e.g. "queue-microtask" contains sk-)
+  285370  documentation prose with no value
+  180559  env-var-name-only
+   18672  pattern-description prose
+   24969  placeholder value (allowlisted non-secret literal)
+     752  source code referencing a variable name
+    6228  word-boundary false positive (e.g. "queue-microtask" contains sk-)
 unadjudicated: 0
 ```
 
 Section 3b — the owner's own identifiers, zero tolerance, worktree **and** every commit:
 `alt#1/2/3: worktree hits = 0, history hits = 0 at 0 commit(s)`; `personal-data total: 0`.
 
-### 1.4 Why the adjudicated total is 487,610 and not the 371,901 recorded at S15-11
+### 1.4 Reading the big totals — and what the final scan cannot cover
 
-Not a regression and not new prose: section 2 sums the hit count **per commit**, so it grows with commit
-count while prose stays flat. The identity checks out exactly:
+**(a) 487,610 → 516,550 is commit count, not new prose.** Section 2 sums the hit count **per commit**, so it
+grows linearly with the number of commits while the tree's prose stays flat. The identity holds exactly for
+both runs:
 
 ```
-487,610 = 28,926 (section 1, worktree) + 458,684 (section 2, sum over 46 commits)
+run #2: 516,550 = 28,933 (section 1, worktree) + 487,617 (section 2, sum over 47 commits)
+run #1: 487,610 = 28,926 (section 1, worktree) + 458,684 (section 2, sum over 46 commits)
 ```
 
-`371,901 = 28,919 + 342,982` at S15-11 (42 commits). Four commits were added since, each carrying the
-~28,925-hit tree: `84ae486`, `132f205`, `0a3abea` and `bcc13ad` → `+4 × ~28,925 ≈ +115,7xx`. Per-commit
-counts are printed in the log to prove every commit was walked, not just the tip (max is 28,926 at the tip;
-the low numbers are early commits: `2401` at `26bb507`, `4808`, `9622`).
+One extra commit (`f555ffb`) therefore adds ~28.9 k to the total — exactly the observed `+28,940`. Per-commit
+counts are printed in the log precisely so this is checkable rather than suspicious; the low numbers at the
+bottom are the early commits (`2401` at `26bb507`, `4808`, `9622`), and the maximum is the tip itself.
+
+**(b) versus S15-11's 371,901**: same explanation. `371,901 = 28,919 + 342,982` over 42 commits; four commits
+were added since (`84ae486`, `132f205`, `0a3abea`, `bcc13ad`), each carrying the ~28.9 k-hit tree.
+
+**(c) Disclosure — the self-reference limit of run #2.** Run #2 scanned `f555ffb`. The commit that carries
+this audit log and the text you are reading necessarily post-dates it, so those exact bytes are not inside
+run #2's own scan. Unavoidable (each audit log changes the tree it audits), and the same position taken at
+S15-05 / S15-06 / S15-07 / S15-11. The residual delta is precisely two files — this audit log and this
+markdown — and neither was left unchecked: both were hand-scanned for value shapes before being staged
+(`sk-`, `ghp_`, `github_pat_`, `AKIA`, `Bearer`, `password=`, 13-digit phone shapes → 0 hits), and the next
+audit re-scans them as history anyway.
 
 `gitleaks` is still not installed on this host; the log records that fact and the substitution (sections 2–4)
 rather than papering over it — unchanged from S15-05…S15-11.
@@ -117,7 +144,7 @@ rather than papering over it — unchanged from S15-05…S15-11.
 | no force-push | `git reflog -3` | `0a3abea HEAD@{0}: commit (amend): S15-12b …` over `fbf762e HEAD@{1}: commit: S15-12b …` — a local amend from S15-12b; **no reset, no force-push, no push at all** |
 | `origin/master` untouched by me | last successful `git ls-remote` (start of this run) | `26bb50761f85aa549d148ffcaaeb8a4160fafc7b  refs/heads/master` |
 | no credential in `.git/config` | `grep -n "helper\|credential" .git/config` | no match (exit 1) — the URL there is the bare `https://github.com/MillhouseManastorm1/atoms-demo.git`, no token |
-| inflated audit log not regenerated in-repo | §1.2 | full run 9.5 MB / 29,135 lines, written outside the tree |
+| inflated audit log not regenerated in-repo | §1.2 | both full runs (~9.5 MB each) written outside the tree; the only in-repo copy is the 12.8 KB slim one |
 | `account.txt` untouched | — | never read, never staged (it is ignored at `.gitignore:25` and lives in `99_敏感本地文件_勿入库\`) |
 | only `master` in scope | — | no other branch or tag was pushed or proposed |
 
@@ -183,7 +210,8 @@ environment/network condition on the workstation, outside what a worker can fix.
 ### 3.3 State to hand over
 
 * local `master` = `0a3abea` at the moment of the refusal, tree clean, +18 over `origin/master` = `26bb507`.
-* the evidence commit that follows §1/§4 makes it **+19** (`0a3abea` + this evidence commit).
+* the evidence commits that follow §1/§4 make it **+20** (`0a3abea`, `f555ffb`, and the re-run commit that
+  carries this text) — check with `git rev-list --count origin/master..master`.
 * nothing on the remote has changed; `v1.0-submission` is still `26bb507`.
 
 **Human action, in order** (either path, then re-dispatch this card so §2 can be closed with a real
@@ -255,8 +283,8 @@ reachable with all 5 tables, live (non-mock) agent runtime, the previously publi
 
 * the publish → update → unpublish → 404 chain, the in-iframe interaction/persistence checks, the Remix
   flow and the export/ZIP download: last proven end-to-end in `s15-12-acceptance.log`,
-  `s15-12-01…08-*.png`, `s15-12b-*` and the S15-12b verdict. Those artifacts still describe the tree now
-  being pushed (`0a3abea`), and no application code changed in S15-12b/S15-12c (evidence + harness only).
+  `s15-12-01…08-*.png`, `s15-12b-*` and the S15-12b verdict. Those artifacts describe `0a3abea`, and no
+  application code has changed since — S15-12b and S15-12c add evidence, docs and a harness only.
 * in-browser assertions (opaque-origin iframe, `srcDoc` CSP blocking `fetch()`): last proven in
   `s15-06-browser.log` §3–§4. Recorded here so nobody reads §4.2 as proof of them.
 
