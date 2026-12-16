@@ -58,8 +58,8 @@ tag was not moved.
 - Tests: `src/lib/db/__tests__/records-validation.test.ts` (23),
   `src/lib/db/__tests__/records.integration.test.ts` (11, DB-gated),
   `src/lib/runtime/__tests__/data-write-guard.test.ts` (11).
-- Evidence: `docs/evidence/tier1-02-*` (this README, the two probe scripts, four
-  logs).
+- Evidence: `docs/evidence/tier1-02-*` (this README, the two probe scripts, five
+  logs: `-dod`, `-index`, `-typecheck`, `-vitest`, `-vitest-db`).
 
 Nothing under `src/lib/preview/**`, `src/lib/runtime/prompts.ts`,
 `src/lib/db/projects.ts`, `src/lib/db/publications.ts`, `src/lib/db/schema.ts`,
