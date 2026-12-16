@@ -1,0 +1,124 @@
+S15-07 browser probe — Workbench publish control over an insecure http origin
+Base URL: http://10.184.224.47:3107
+Browser:  C:/Program Files/Google/Chrome/Application/chrome.exe
+Started:  2026-12-16T07:55:51.103Z
+
+=== 1. fixtures: one project with versions 1..3 ===
+PASS  POST /api/bootstrap -> 200 — status=200
+PASS  the workspace cookie was issued — length=43
+PASS  POST /api/projects -> 201 with a scaffold — status=201 project=p_326a9ce7-e429-4e26-8114-82afb99ab864
+PASS  the scaffold carries index.html
+PASS  two draft saves land — v2=200 v3=200
+PASS  the project holds versions 1..3 — versions=[1,2,3]
+PASS  nothing is published yet — publication=null
+workbench URL: http://10.184.224.47:3107/?p=p_326a9ce7-e429-4e26-8114-82afb99ab864
+
+=== 2. launch a headless Chromium on its own profile ===
+PASS  chrome binary exists — C:/Program Files/Google/Chrome/Application/chrome.exe
+connected to Chrome/158.0.8127.108
+PASS  a page target is available — about:blank
+=== 3. the probe really runs on an insecure http origin ===
+window facts: {"origin":"http://10.184.224.47:3107","isSecureContext":false,"hasClipboard":false,"hasWriteText":false,"hasExecCommand":true}
+PASS  the page is served over plain http — http://10.184.224.47:3107
+PASS  window.isSecureContext is false — false
+PASS  navigator.clipboard does not exist here — false
+PASS  navigator.clipboard.writeText does not exist here — false
+PASS  document.execCommand is still available (the downgrade path) — true
+
+=== 4. the publish control is Workbench-only ===
+PASS  Workbench shows the publish button
+PASS  an unpublished project shows the bare label "Publish" — Publish
+PASS  …in the unpublished phase — unpublished
+PASS  …with no green dot
+unpublished button style: {"background":"rgb(79, 107, 255)","color":"rgb(255, 255, 255)"}
+PASS  …painted electric blue (#4F6BFF) — rgb(79, 107, 255)
+PASS  Home hides the publish button
+PASS  …and hides the publish popover too
+PASS  Workbench brings it back
+
+=== 5. popover contents and the first publish ===
+PASS  the popover opens
+PASS  an unpublished project shows no link row yet
+picker options: ["Version 1","Version 2","Version 3"]
+PASS  the picker offers Version 1..N — Version 1 | Version 2 | Version 3
+PASS  a never-published project starts on the newest draft (v3)
+isolation notice: Publishing copies version 3 to a public page with its own storage. Your workbench stays where it is.
+PASS  the popover explains draft/live isolation — Publishing copies version 3 to a public page with its own storage. Your workbench stays where it is.
+PASS  the primary action is "Publish"
+PASS  there is no Unpublish button before the first publish
+PASS  choosing v2 is accepted by the picker
+PASS  the hint follows the selection — Publish v2 to a new public link.
+PASS  the button flips to "Live · v2" — Live · v2
+PASS  …in the live phase — live
+PASS  …reporting live version 2 — 2
+PASS  …with a green dot
+live button style: {"background":"rgb(237, 249, 241)","color":"rgb(31, 122, 61)"}
+PASS  …repainted to the green pill (#EDF9F1 on #1F7A3D) — rgb(237, 249, 241) / rgb(31, 122, 61)
+public URL shown by the popover: http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  the popover shows the public link — http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  …with a 16-character slug — SsDd-hF-G_o4BUhK
+PASS  the panel is now labelled Live
+PASS  the version list marks the live one
+PASS  the primary action became "Update"
+PASS  an Unpublish button appeared
+PASS  the primary action is still enabled
+PASS  the public link serves the live version over HTTP — status=200
+PASS  …and it really is v2 payload — needle=v2-payload
+PASS  …and not v3
+
+=== 6. DoD — clicking Copy on the HTTP origin lands in the real clipboard ===
+clipboard before the copy: empty (route: editing command Paste)
+PASS  the paste control works (it is not the source of a false PASS) — route=editing command Paste
+after clicking Copy: label="Copied" strategy="exec-command"
+PASS  the copy button reports success — Copied
+PASS  …through the execCommand downgrade path, as an http origin requires — exec-command
+clipboard after the copy: 44 chars (route: editing command Paste)
+PASS  a real Ctrl+V pastes a non-empty clipboard — length=44
+PASS  the pasted text IS the public URL the popover showed — pasted="http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK" wanted="http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK"
+PASS  …so the clipboard content changed from what it held before
+PASS  …and the copy did not need navigator.clipboard
+
+=== 7. Open ↗ opens the public page in a new tab ===
+anchor: {"href":"http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK","target":"_blank","rel":"noreferrer"}
+PASS  the open link points at the public URL — http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  …and targets a new tab — _blank
+new tab target: A9E133ED712B58F30F4A8194FE546046 http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  a new page target opened on the public URL — http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  …and that URL answers 200 over HTTP — status=200
+
+=== 8. version switch, Update, Unpublish, Publish again ===
+PASS  choosing Version 3 is accepted
+PASS  the hint names v3 as the update target — Update points the public link at v3.
+PASS  Update moves the badge to "Live · v3" — Live · v3
+PASS  the slug did not change — http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  the public page now serves v3 — needle=v3-payload
+PASS  …and no longer v2
+PASS  no inline error was rendered
+PASS  Unpublish puts the button back to the electric-blue "Publish" — Publish
+PASS  …phase offline
+PASS  …green dot gone
+PASS  …panel labelled Offline — Offline
+PASS  …the link is still shown (the slug survives)
+PASS  …Unpublish button removed
+PASS  no inline error after Unpublish
+PASS  the public page 404s while offline — status=404
+PASS  choosing Version 1 is accepted
+PASS  the primary action reads "Publish" again
+PASS  publishing again restores the same URL — http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK
+PASS  …and reports live v1
+PASS  the restored link serves v1 (200) — status=200
+PASS  …which is the scaffold, so it carries no v2/v3 marker
+PASS  no inline error through the whole sequence
+
+=== 9. the run raised no errors ===
+ignored browser noise: Failed to load resource: the server responded with a status of 404 (Not Found) [http://10.184.224.47:3107/favicon.ico]
+PASS  no unhandled exception — none
+PASS  no console error — none
+PASS  no browser log error — none
+PASS  no 5xx response — none
+resource requests in the workbench: 13
+
+=== 10. clean up ===
+{"slug":"SsDd-hF-G_o4BUhK","publicUrl":"http://10.184.224.47:3107/p/SsDd-hF-G_o4BUhK","projectId":"p_326a9ce7-e429-4e26-8114-82afb99ab864","checks":83,"checks_failed":0}
+RESULT: ALL PASS (83 checks)
+browser closed, throwaway profile deleted

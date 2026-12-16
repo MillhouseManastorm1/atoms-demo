@@ -10,6 +10,7 @@ import HomeView from '@/components/HomeView';
 import { cx, Spinner } from '@/components/ui';
 import CodePane from '@/components/workspace/CodePane';
 import PreviewPane, { type ResolveState } from '@/components/workspace/PreviewPane';
+import PublishPopover from '@/components/workspace/PublishPopover';
 import VersionsPane from '@/components/workspace/VersionsPane';
 import * as api from '@/lib/client/api';
 import { ApiClientError } from '@/lib/client/api';
@@ -26,6 +27,7 @@ import type {
   ProjectDetail,
   ProjectMode,
   ProjectSummary,
+  PublicationSummary,
   RunEvent,
   VersionSummary,
 } from '@/lib/types';
@@ -684,6 +686,15 @@ export default function WorkspaceApp() {
     }
   }, [detail, refreshProjects, resetTransient, syncUrl]);
 
+  /**
+   * S15-07: the publish control performs the mutation and the shell only stores the
+   * row the server returned. The `Live · vN` badge therefore cannot drift from the
+   * database, and switching projects takes the new project's row with it.
+   */
+  const handlePublicationChange = useCallback((publication: PublicationSummary) => {
+    setDetail((previous) => (previous === null ? previous : { ...previous, publication }));
+  }, []);
+
   const openPath = useCallback((path: string) => {
     setActivePath(path);
     setTab('code');
@@ -725,6 +736,7 @@ export default function WorkspaceApp() {
         <button
           type="button"
           onClick={goHome}
+          data-testid="brand-home"
           className="flex items-center gap-2 text-sm font-semibold text-neutral-900"
         >
           <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#4F6BFF] text-[11px] font-bold text-white">
@@ -735,6 +747,7 @@ export default function WorkspaceApp() {
         <button
           type="button"
           onClick={() => setView('workspace')}
+          data-testid="view-workbench"
           className={cx(
             'rounded-full px-2.5 py-1 text-xs',
             view === 'workspace' ? 'bg-white text-neutral-900 shadow-sm' : 'text-neutral-500',
@@ -756,6 +769,16 @@ export default function WorkspaceApp() {
             {busy === 'create' ? 'Creating…' : '+ New project'}
           </button>
           {/* QA P1#7: Delete belongs to a project, so it is not offered on Home. */}
+          {detail && view === 'workspace' ? (
+            <PublishPopover
+              projectId={detail.project.id}
+              versions={detail.versions}
+              draftVersionNumber={detail.version?.number ?? null}
+              publication={detail.publication}
+              disabled={running}
+              onPublicationChange={handlePublicationChange}
+            />
+          ) : null}
           {detail && view === 'workspace' ? (
             <button
               type="button"

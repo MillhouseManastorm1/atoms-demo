@@ -3,6 +3,7 @@ import type {
   BootstrapResponse,
   ProjectDetail,
   ProjectSummary,
+  PublishResponse,
   SaveFilesResponse,
 } from '@/lib/types';
 
@@ -128,5 +129,26 @@ export function remixProject(
   return request<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}/remix`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+/**
+ * S15-05/S15-07: publish, or move the live pointer to another version.
+ *
+ * Omitting `versionId` publishes the project's current version; passing one moves
+ * the public link to exactly that version. Re-publishing an unpublished project
+ * reuses its slug, so `Update` and "publish again" are the same call.
+ */
+export function publishProject(id: string, versionId?: string): Promise<PublishResponse> {
+  return request<PublishResponse>(`/api/projects/${encodeURIComponent(id)}/publish`, {
+    method: 'POST',
+    body: JSON.stringify(versionId === undefined ? {} : { versionId }),
+  });
+}
+
+/** S15-05/S15-07: soft unpublish — the slug survives, `/p/[slug]` starts 404ing. */
+export function unpublishProject(id: string): Promise<PublishResponse> {
+  return request<PublishResponse>(`/api/projects/${encodeURIComponent(id)}/publish`, {
+    method: 'DELETE',
   });
 }
