@@ -28,7 +28,7 @@ Chromium 158** driven over CDP for the two behaviours HTTP cannot show.
 | 40px top bar (title + `vN` + `Built with Atoms Demo`) | **PASS** — `h-10` header, server-rendered, badge follows the live version | `s15-06-browser.log` §3, `s15-06-dod.log` §3, §6 |
 | `npm run typecheck` 0 errors | **PASS** — exit 0 | `s15-06-typecheck.log` |
 | `npm test` all green, skipped count recorded honestly | **PASS** — **181 passed / 4 skipped (185)**, 21 files passed / 1 skipped (22); the 4 skips are the DB-integration tests that need `TEST_DATABASE_URL`, unchanged from S15-05 | `s15-06-vitest.log` |
-| `node scripts/m5-audit.mjs` 0 secrets / 0 PII | **PASS** — `value-shaped total: 0`, `personal-data total: 0`, literal hits 111672/111672 adjudicated, `RESULT: ALL PASS` | `s15-06-audit.log` |
+| `node scripts/m5-audit.mjs` 0 secrets / 0 PII | **PASS** — `value-shaped total: 0`, `personal-data total: 0`, literal hits 140576/140576 adjudicated, `RESULT: ALL PASS`, re-run against the committed tree (`head d487f07`, clean worktree, 34 commits) | `s15-06-audit.log` |
 
 Check totals: **64** HTTP checks, **38** browser checks, **8** SQL checks, **0** failures.
 
@@ -107,12 +107,15 @@ Check totals: **64** HTTP checks, **38** browser checks, **8** SQL checks, **0**
 
 - **The audit log is trimmed.** `scripts/m5-audit.mjs` section 1 re-scans its own previously
   committed evidence logs, so its literal-hit count grows every milestone (m5 1503 → S15-02
-  2407 → … → S15-05 28884 → S15-06 28884, full run 111672 raw lines across sections 1–2, 9.5 MB).
-  The committed `s15-06-audit.log` keeps the header, repository state, the per-commit table, the
-  adjudication, sections 3–7 and the verdict verbatim (213 lines), and states in-line where the
-  28,848 historical hit lines were removed. The untrimmed file stays outside the repository at
-  `E:/Hermes/profiles/backend-forge/cache/scratch/s15-06/s15-06-audit-full.log`. **Same flag as
-  S15-05: excluding `docs/evidence/**` from section 1 would remove the amplification for good.**
+  2407 → … → S15-05 28884 → S15-06 28894 in the worktree, 140576 adjudicated lines across
+  sections 1–2, 9.6 MB). The audit was re-run **after** this card's commit so the committed log
+  describes the committed tree (`head d487f07`, clean worktree). The committed
+  `s15-06-audit.log` keeps the header, repository state, the per-commit table, the
+  adjudication, sections 3–7 and the verdict verbatim (202 lines), and states in-line where the
+  28,870 historical hit lines were removed. The untrimmed file stays outside the repository at
+  `E:/Hermes/profiles/backend-forge/cache/scratch/s15-06/s15-06-audit-full-post.log`. **Same flag
+  as S15-05: excluding `docs/evidence/**` from section 1 would remove the amplification for
+  good.**
 - **`src/lib/db/publications.ts` is a S15-05 file.** Adding `getPublicPageSnapshot()` there
   rather than in the page keeps the DB access in the DB layer; S15-05's own header already
   anticipated this consumer ("both `/p/[slug]` (S15-06) and the `Live · vN` badge…"). No
