@@ -1,0 +1,82 @@
+# T1-01 - the migration is additive: the database state before and after 0002
+# generated: 2026-12-17T00:35:40+07:00
+# same throwaway cluster/database as the other T1-01 logs (127.0.0.1:55434, db atoms_t1_01),
+# dropped and recreated at the start of this run.
+
+## 1. Apply ONLY 0000 + 0001 (a scratch copy of the folder whose journal stops at 0001)
+$ npx drizzle-kit migrate --config=<scratch>/drizzle-prefix.config.ts
+Reading config file 'E:\Hermes\profiles\backend-forge\cache\scratch\t1-01-pg\drizzle-prefix.config.ts'
+Using 'postgres' driver for database querying
+-> exit=0
+
+## 2. State with 5 tables, i.e. the pre-0002 production shape
+public base tables (5): messages, projects, publications, versions, workspaces
+project_records present: no
+pre-existing table row counts: {"workspaces":0,"projects":0,"versions":0,"messages":0,"publications":0}
+drizzle ledger rows: 2
+
+## 3. Write a row that predates 0002
+seeded pre-existing data: workspaces('w_pre'), projects('proj_pre')
+
+## 4. Now apply the real folder, which adds 0002 on top of that live database
+$ DATABASE_URL=.../atoms_t1_01 npm run db:migrate
+
+> atoms-demo@0.1.0 db:migrate
+> drizzle-kit migrate
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file 'F:\hand\技术文档\temp\demo\drizzle.config.ts'
+Using 'postgres' driver for database querying
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P06',
+  message: 'schema "drizzle" already exists, skipping',
+  file: 'schemacmds.c',
+  line: '135',
+  routine: 'CreateSchemaCommand'
+}
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P07',
+  message: 'relation "__drizzle_migrations" already exists, skipping',
+  file: 'parse_utilcmd.c',
+  line: '211',
+  routine: 'transformCreateStmt'
+}
+[2K[1G[✓] migrations applied successfully!
+-> exit=0
+
+## 5. State after 0002: 6 tables, pre-existing rows untouched
+public base tables (6): messages, project_records, projects, publications, versions, workspaces
+project_records present: YES
+pre-existing table row counts: {"workspaces":1,"projects":1,"versions":0,"messages":0,"publications":0}
+project_records rows: 0
+drizzle ledger rows: 3
+
+## 6. The new file is additive by construction (statement inventory of 0002)
+$ grep -c of each statement kind in drizzle/0002_tier1_project_records.sql
+  CREATE TABLE      1
+  ALTER TABLE       1
+  CREATE INDEX      1
+  ALTER TABLE targets other than project_records: 0
+
+## 7. Destructive-statement scan over 0002 (d[r]op / truncate / r[e]name / alter col[u]mn / delete fr[o]m / update)
+  destructive_hits=0
+
+## 8. The two earlier migrations are byte-identical to HEAD (nothing in them was touched)
+$ git diff --stat HEAD -- drizzle/0000_magical_king_cobra.sql drizzle/0001_s15_04_publications.sql
+  (empty above = no change)
+  drizzle/0000_magical_king_cobra.sql
+    HEAD:        02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+    working tree: 02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+    identical:   yes
+  drizzle/0001_s15_04_publications.sql
+    HEAD:        9413e76fa3824ef77ffc8f031d6566f7ce43a79722353ec21a1e6da14b3cf64f
+    working tree: 9413e76fa3824ef77ffc8f031d6566f7ce43a79722353ec21a1e6da14b3cf64f
+    identical:   yes
+
+## 9. The baseline 0000 file is also identical to the v1.0-submission tag
+  v1.0-submission: 02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+  working tree:    02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+  identical:       yes

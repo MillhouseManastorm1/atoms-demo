@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -13,7 +14,8 @@ import {
 
 /**
  * Blueprint v4.1 §3.1 — four tables, plus the Stage 1.5 §S15-04 `publications`
- * side table. Only the schema lands here; no business queries are written yet.
+ * side table and the Tier 1 §T1-D4 `project_records` side table — six tables in
+ * total. Only the schema lands here; no business queries are written yet.
  */
 
 export const workspaces = pgTable('workspaces', {
@@ -137,8 +139,69 @@ export const publications = pgTable(
   ],
 );
 
+/**
+ * Tier 1 §T1-D4 — controlled project data (the mini-BaaS side of a project).
+ *
+ * One row per record the generated app persists through `window.atomsDb`. The
+ * table is deliberately dumb: `data_json` is the whole payload, and everything
+ * the app can express about a record is either in that JSON document or in the
+ * three columns below.
+ *
+ * Two guarantees live in PostgreSQL rather than in application code, because
+ * both are security properties, not conveniences:
+ *
+ *  - `scope` is limited to `'preview' | 'public'` (§T1-D3). Author debugging
+ *    writes `preview`, the public page writes `public`; the constraint is what
+ *    makes the two domains impossible to blur by a typo or a smuggled value.
+ *  - `collection` must match `/^[a-z0-9_-]{1,40}$/` (§T1-D5). It is used as a
+ *    URL path segment and as a grouping key, so the character set and the length
+ *    are enforced natively instead of being re-validated at every call site.
+ *
+ * `project_id` cascades on delete (§T1-D7): deleting a project takes its records
+ * with it, no matter which code path performed the delete.
+ */
+export const projectRecords = pgTable(
+  'project_records',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    // 'preview' | 'public'
+    scope: text('scope').notNull(),
+    // `/^[a-z0-9_-]{1,40}$/` — see the table comment above.
+    collection: text('collection').notNull(),
+    // The record payload as supplied by the app; the 16 KB ceiling is an API
+    // rule (§T1-D5), not a column type.
+    dataJson: jsonb('data_json').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // Every read the API performs is scoped to one project and one scope and
+    // ordered newest-first inside one collection, so the index matches the
+    // access path exactly and `created_at DESC` needs no sort step.
+    //
+    // `nullsFirst()` is the whole point of spelling the ordering out: drizzle's
+    // bare `desc()` means `DESC NULLS LAST`, which PostgreSQL does not accept as
+    // a match for `ORDER BY created_at DESC` (nulls-first is the default there),
+    // so the planner would add a Sort node on top of the index scan. Verified
+    // with EXPLAIN in docs/evidence/tier1-01-checks.log §I. Since `created_at`
+    // is NOT NULL the two orderings return identical rows either way.
+    index('project_records_project_scope_collection_created_idx').on(
+      table.projectId,
+      table.scope,
+      table.collection,
+      table.createdAt.desc().nullsFirst(),
+    ),
+    check('project_records_scope_check', sql`${table.scope} in ('preview', 'public')`),
+    check('project_records_collection_check', sql`${table.collection} ~ '^[a-z0-9_-]{1,40}$'`),
+  ],
+);
+
 export type Workspace = typeof workspaces.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Version = typeof versions.$inferSelect;
 export type Publication = typeof publications.$inferSelect;
+export type ProjectRecord = typeof projectRecords.$inferSelect;

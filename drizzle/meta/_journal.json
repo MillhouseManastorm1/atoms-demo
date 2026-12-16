@@ -15,6 +15,13 @@
       "when": 1797399376105,
       "tag": "0001_s15_04_publications",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797442324743,
+      "tag": "0002_tier1_project_records",
+      "breakpoints": true
     }
   ]
 }

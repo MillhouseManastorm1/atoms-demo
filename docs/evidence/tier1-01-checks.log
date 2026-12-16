@@ -1,0 +1,106 @@
+# T1-01 - server-side verification of the project_records contract (real PostgreSQL 18.7)
+# database: atoms_t1_01 @ 127.0.0.1:55434, the freshly migrated one from tier1-01-migrate.log
+# generated: 2026-12-17T00:36:43+07:00
+# every assertion below is answered by the PostgreSQL server itself (catalogue queries and
+# real INSERT/DELETE attempts); no application-layer validation is in the path.
+
+# database=atoms_t1_01 server=18.7
+# generated=2026-12-16T17:36:43.504Z
+
+## A. Table count 5 -> 6, pre-existing five intact
+public base tables: messages, project_records, projects, publications, versions, workspaces
+PASS  exactly 6 public base tables — count=6 expected=6
+PASS  pre-existing table workspaces still present
+PASS  pre-existing table projects still present
+PASS  pre-existing table messages still present
+PASS  pre-existing table versions still present
+PASS  pre-existing table publications still present
+PASS  project_records is the new sixth table
+
+## B. Column contract (§T1-D4)
+  id: text null=NO default=-
+  project_id: text null=NO default=-
+  scope: text null=NO default=-
+  collection: text null=NO default=-
+  data_json: jsonb null=NO default=-
+  created_at: timestamptz null=NO default=now()
+  updated_at: timestamptz null=NO default=now()
+PASS  exactly 7 columns and the contracted order — count=7
+PASS  column 1 is id text NOT NULL — got id text null=NO
+PASS  column 2 is project_id text NOT NULL — got project_id text null=NO
+PASS  column 3 is scope text NOT NULL — got scope text null=NO
+PASS  column 4 is collection text NOT NULL — got collection text null=NO
+PASS  column 5 is data_json jsonb NOT NULL — got data_json jsonb null=NO
+PASS  column 6 is created_at timestamptz NOT NULL — got created_at timestamptz null=NO
+PASS  column 7 is updated_at timestamptz NOT NULL — got updated_at timestamptz null=NO
+PASS  created_at defaults to now() — now()
+PASS  updated_at defaults to now() — now()
+PASS  primary key is (id) — pk=id
+
+## C. CHECK constraints present as real pg_constraint rows
+  project_records_collection_check: CHECK ((collection ~ '^[a-z0-9_-]{1,40}$'::text))
+  project_records_scope_check: CHECK ((scope = ANY (ARRAY['preview'::text, 'public'::text])))
+PASS  scope CHECK constraint exists
+PASS  scope CHECK mentions exactly preview and public — CHECK ((scope = ANY (ARRAY['preview'::text, 'public'::text])))
+PASS  collection CHECK constraint exists
+PASS  collection CHECK carries the anchored a-z0-9_- 1..40 regex — CHECK ((collection ~ '^[a-z0-9_-]{1,40}$'::text))
+
+## D. Illegal scope rejected by PostgreSQL itself (§T1-D3)
+  project_records_project_id_projects_id_fk: FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+PASS  project_id FK -> projects(id) ON DELETE CASCADE — FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+PASS  fixtures inserted (workspace + 2 projects)
+PASS  scope="draft" draft (not in the enum) rejected (23514) — 23514 project_records_scope_check: new row for relation "project_records" violates check constraint "project_records_scope_check"
+PASS  scope="Public" Public (wrong case) rejected (23514) — 23514 project_records_scope_check: new row for relation "project_records" violates check constraint "project_records_scope_check"
+PASS  scope="" empty string rejected (23514) — 23514 project_records_scope_check: new row for relation "project_records" violates check constraint "project_records_scope_check"
+PASS  scope="public " public , trailing space rejected (23514) — 23514 project_records_scope_check: new row for relation "project_records" violates check constraint "project_records_scope_check"
+PASS  scope="preview,public" both domains in one value rejected (23514) — 23514 project_records_scope_check: new row for relation "project_records" violates check constraint "project_records_scope_check"
+PASS  scope=preview accepted
+PASS  scope=public accepted
+
+## E. Illegal collection rejected by PostgreSQL itself (§T1-D5)
+PASS  collection="Notes" (uppercase letter) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="my notes" (space) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="a.b" (dot path segment) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="a/b" (slash) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="a'; drop table project_records; --" (sql-ish payload) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" (41 characters (one over the cap)) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="" (empty string) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="备注" (non-ascii) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  collection="a$" (leading $ anchor bait) rejected (23514) — 23514 project_records_collection_check: new row for relation "project_records" violates check constraint "project_records_collection_check"
+PASS  the sql-ish collection attempt did not damage the table (still 1 row in the catalogue) — catalogue_rows=1
+PASS  collection="a" accepted (length 1)
+PASS  collection="notes-2024_v2" accepted (length 13)
+PASS  collection="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" accepted (length 40)
+PASS  collection="0" accepted (length 1)
+PASS  collection="_" accepted (length 1)
+PASS  collection="-" accepted (length 1)
+
+## F. NOT NULL and defaults
+PASS  data_json missing -> not-null violation (23502) — 23502: null value in column "data_json" of relation "project_records" violates not-null constraint
+PASS  unknown project_id -> FK violation (23503) — 23503: insert or update on table "project_records" violates foreign key constraint "project_records_project_id_projects_id_fk"
+PASS  created_at / updated_at auto-populated by now() — created_at=2026-12-16T17:36:43.583Z
+
+## G. §T1-D7 cascade on project delete
+PASS  records of the deleted project are gone (0 rows) — before=9 after=0
+PASS  records of the surviving project are untouched — 1 -> 1
+PASS  fixture workspace removed (leaves a clean database)
+
+## H. Composite index shape
+  project_records_pkey: CREATE UNIQUE INDEX project_records_pkey ON public.project_records USING btree (id)
+  project_records_project_scope_collection_created_idx: CREATE INDEX project_records_project_scope_collection_created_idx ON public.project_records USING btree (project_id, scope, collection, created_at DESC)
+PASS  composite index exists
+PASS  index columns are (project_id, scope, collection, created_at DESC) — CREATE INDEX project_records_project_scope_collection_created_idx ON public.project_records USING btree (project_id, scope, collection, created_at DESC)
+PASS  the DESC key carries no NULLS LAST suffix (which is what would break the ORDER BY match) — CREATE INDEX project_records_project_scope_collection_created_idx ON public.project_records USING btree (project_id, scope, collection, created_at DESC)
+
+## I. The index serves the contracted access path
+  Limit
+    ->  Index Scan using project_records_project_scope_collection_created_idx on project_records
+          Index Cond: ((project_id = 'proj_t101_other'::text) AND (scope = 'preview'::text) AND (collection = 'notes'::text))
+PASS  planner uses the composite index for (project_id, scope, collection, created_at DESC)
+PASS  no Sort node needed (index already returns created_at DESC)
+
+## J. Migration ledger
+PASS  three migrations recorded — count=3
+
+SUMMARY pass=59 fail=0
+ALL PASS

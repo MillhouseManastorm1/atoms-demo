@@ -1,0 +1,50 @@
+# T1-01 - drizzle-kit migrate against a fresh real PostgreSQL 18.7
+# generated: 2026-12-17T00:36:25+07:00
+# database: atoms_t1_01 on a throwaway initdb cluster at 127.0.0.1:55434 (trust auth, no secret in it)
+# cluster binaries: C:/Users/PC/.pg0/installation/18.7.0/bin (server 18.7)
+# the database was dropped and recreated immediately before this run: nothing pre-existed,
+# so this run applies 0000, 0001 and 0002 in order onto an empty database.
+
+$ DATABASE_URL=postgresql://postgres@127.0.0.1:55434/atoms_t1_01 npm run db:migrate
+
+> atoms-demo@0.1.0 db:migrate
+> drizzle-kit migrate
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file 'F:\hand\技术文档\temp\demo\drizzle.config.ts'
+Using 'postgres' driver for database querying
+[⣷] applying migrations...[2K[1G[⣯] applying migrations...[2K[1G[✓] migrations applied successfully!-> exit=0
+
+## Idempotency: a second identical run changes nothing
+$ DATABASE_URL=... npm run db:migrate   # second run
+
+> atoms-demo@0.1.0 db:migrate
+> drizzle-kit migrate
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file 'F:\hand\技术文档\temp\demo\drizzle.config.ts'
+Using 'postgres' driver for database querying
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P06',
+  message: 'schema "drizzle" already exists, skipping',
+  file: 'schemacmds.c',
+  line: '135',
+  routine: 'CreateSchemaCommand'
+}
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P07',
+  message: 'relation "__drizzle_migrations" already exists, skipping',
+  file: 'parse_utilcmd.c',
+  line: '211',
+  routine: 'transformCreateStmt'
+}
+[2K[1G[✓] migrations applied successfully!
+-> exit=0
+
+ledger row count after both runs (3 = one per migration, no duplicates):
+pre-existing table row counts: {"workspaces":0,"projects":0,"versions":0,"messages":0,"publications":0}
+project_records rows: 0
+drizzle ledger rows: 3

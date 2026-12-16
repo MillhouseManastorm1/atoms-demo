@@ -1,0 +1,18 @@
+# T1-01 - the pre-existing DB-integration suite, run for real against the throwaway
+# PostgreSQL 18.7 that already carries the new sixth table
+# generated: 2026-12-17T00:37:40+07:00
+# (normally skipped: it only runs when TEST_DATABASE_URL points at a throwaway database)
+
+$ TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55434/atoms_t1_01 npx vitest run src/lib/db/__tests__/versions.integration.test.ts
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.9 [39m[90mF:/hand/技术文档/temp/demo[39m
+
+ [32m✓[39m src/lib/db/__tests__/versions.integration.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1449[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 00:37:43
+[2m   Duration [22m 3.08s[2m (transform 233ms, setup 0ms, collect 377ms, tests 1.45s, environment 0ms, prepare 248ms)[22m
+
+-> exit=0
