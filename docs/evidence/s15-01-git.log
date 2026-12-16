@@ -1,0 +1,43 @@
+=== S15-01 Batch 0 baseline lock — evidence ===
+captured_at: 2026-12-16T05:09:34Z (UTC) / 2026-12-16 12:09:34 +0700 (local)
+repo: F:/hand/技术文档/temp/demo
+remote: https://github.com/MillhouseManastorm1/atoms-demo.git
+
+--- [1] git tag -l ---
+v1.0-submission
+
+--- [2] annotated tag object (v1.0-submission) ---
+object 26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+type commit
+tag v1.0-submission
+tagger backend-forge <forge@atoms-demo.local> 1797397717 +0700
+
+Atoms Demo v1.0 submission baseline (master 26bb507, app v0.1.0)
+
+--- [3] tag resolves to commit ---
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+
+--- [4] git branch --show-current ---
+feat/phase2-publish-memory
+
+--- [5] git branch -vv ---
+* feat/phase2-publish-memory 26bb507 M6 evidence: refresh audit log and screenshots from the PM review re-run
+  master                     26bb507 [origin/master] M6 evidence: refresh audit log and screenshots from the PM review re-run
+
+--- [6] master head (baseline unchanged) ---
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b
+
+--- [7] git status (working tree clean; this log file not yet added to repo) ---
+On branch feat/phase2-publish-memory
+nothing to commit, working tree clean
+
+--- [8] git ls-remote origin (live remote refs) ---
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	HEAD
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	refs/heads/feat/phase2-publish-memory
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	refs/heads/master
+cd5b6227503a950e1f370d6a2599f25d30e98385	refs/tags/v1.0-submission
+26bb50761f85aa549d148ffcaaeb8a4160fafc7b	refs/tags/v1.0-submission^{}
+
+--- [9] app version vs git tag (git tag != package.json version) ---
+  "version": "0.1.0",
+git tag: v1.0-submission  |  package.json version: as above (app semver is independent of the git tag)
