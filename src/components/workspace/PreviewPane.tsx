@@ -86,6 +86,11 @@ export type PreviewPaneProps = {
     outerHTML: string;
   }) => void;
   onSelectionCleared?: () => void;
+  /**
+   * QA P1#6 / P0#4: tells the shell whether the preview is currently showing an
+   * unresolved runtime error, so the composer can point at the Issue Report.
+   */
+  onErrorStateChange?: (active: boolean) => void;
 };
 
 export default function PreviewPane({
@@ -96,6 +101,7 @@ export default function PreviewPane({
   onResolve,
   onElementSelected,
   onSelectionCleared,
+  onErrorStateChange,
 }: PreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const logIdRef = useRef(0);
@@ -277,6 +283,17 @@ export default function PreviewPane({
   const firstError = logs.find((entry) => entry.kind === 'error') ?? null;
   const rejectCount = rejects.length;
   const bridgeTotal = accepted + rejectCount;
+  const errorActive = firstError !== null;
+
+  // Lift "is there an open runtime error" to the shell. The composer needs it to
+  // point at the Issue Report instead of showing generic follow-ups.
+  const errorStateRef = useRef(onErrorStateChange);
+  useEffect(() => {
+    errorStateRef.current = onErrorStateChange;
+  }, [onErrorStateChange]);
+  useEffect(() => {
+    errorStateRef.current?.(errorActive);
+  }, [errorActive]);
 
   return (
     <div className="flex h-full flex-col">
@@ -371,35 +388,41 @@ export default function PreviewPane({
           <IssueReportCard error={firstError} resolveState={resolveState} onResolve={onResolve} />
         ) : null}
 
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2">
-          <button
-            type="button"
-            onClick={() => setSelectModeInFrame(!selectMode)}
-            data-testid="select-element-toggle"
-            title={selectMode ? 'Exit Select Element mode' : 'Pick one element to edit'}
-            className={cx(
-              'pointer-events-auto flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-lg transition',
-              selectMode
-                ? 'border-[#4F6BFF] bg-[#4F6BFF] text-white'
-                : 'border-[#E5E7EB] bg-white/95 text-neutral-700 backdrop-blur',
-            )}
-          >
-            {selectMode ? (
-              <>
-                <span>Click to select an element</span>
-                <span className="text-white/60">·</span>
-                <span className="underline decoration-white/50 underline-offset-2">Exit</span>
-              </>
-            ) : (
-              <>
-                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-current text-[9px]">
-                  +
-                </span>
-                <span>Select element</span>
-              </>
-            )}
-          </button>
-        </div>
+        {/* QA P1#6: the Issue Report card owns the bottom-left; the floating
+            Select-element button used to sit dead-centre and collide with it on a
+            1280x720 window. While an error is open the report is the only thing
+            that matters, so the toggle steps aside entirely. */}
+        {firstError ? null : (
+          <div className="pointer-events-none absolute bottom-4 right-4">
+            <button
+              type="button"
+              onClick={() => setSelectModeInFrame(!selectMode)}
+              data-testid="select-element-toggle"
+              title={selectMode ? 'Exit Select Element mode' : 'Pick one element to edit'}
+              className={cx(
+                'pointer-events-auto flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium shadow-lg transition',
+                selectMode
+                  ? 'border-[#4F6BFF] bg-[#4F6BFF] text-white'
+                  : 'border-[#E5E7EB] bg-white/95 text-neutral-700 backdrop-blur',
+              )}
+            >
+              {selectMode ? (
+                <>
+                  <span>Click to select an element</span>
+                  <span className="text-white/60">·</span>
+                  <span className="underline decoration-white/50 underline-offset-2">Exit</span>
+                </>
+              ) : (
+                <>
+                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-current text-[9px]">
+                    +
+                  </span>
+                  <span>Select element</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
 
       {showConsole ? (

@@ -284,6 +284,9 @@ export const POST = handle(async (req: Request, ctx: RouteContext) => {
                   number,
                   source: 'ai',
                   label: output.versionLabel,
+                  // Persisted so the composer can show the model's own three
+                  // follow-ups after a reload, not just during the live stream.
+                  suggestions: output.suggestions,
                 },
               ],
             },

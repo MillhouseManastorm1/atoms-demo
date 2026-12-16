@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireWorkspaceId } from '@/lib/auth/workspace';
-import { deleteProject, getProjectDetail } from '@/lib/db/projects';
+import { deleteProject, getProjectDetail, setProjectMode } from '@/lib/db/projects';
+import { AppError } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -31,4 +33,28 @@ export const DELETE = handle(async (req: Request, ctx: RouteContext) => {
   const { id } = await ctx.params;
   await deleteProject(workspaceId, id);
   return NextResponse.json({ deleted: id }, { headers: NO_STORE });
+});
+
+const PatchProjectSchema = z.object({
+  mode: z.enum(['engineer', 'team']),
+});
+
+/**
+ * PATCH /api/projects/:id — change the execution mode (QA P0#3).
+ *
+ * Engineer and Team are stored on the project and read by `POST /runs`, so this is
+ * what keeps the header badge and the next run in agreement. Returns the refreshed
+ * detail, i.e. exactly what `GET /api/projects/:id` would.
+ */
+export const PATCH = handle(async (req: Request, ctx: RouteContext) => {
+  const workspaceId = await requireWorkspaceId(req);
+  const { id } = await ctx.params;
+  const rawBody = await req.json().catch(() => undefined);
+  const parsed = PatchProjectSchema.safeParse(rawBody ?? {});
+  if (!parsed.success) {
+    throw new AppError('BAD_REQUEST', 'invalid request body', 400, parsed.error.flatten());
+  }
+  await setProjectMode(workspaceId, id, parsed.data.mode);
+  const detail = await getProjectDetail(workspaceId, id);
+  return NextResponse.json(detail, { headers: NO_STORE });
 });

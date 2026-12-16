@@ -26,7 +26,7 @@ export const GET = handle(async (req: Request) => {
   const body = {
     status: db.ok ? 'ok' : 'degraded',
     service: 'atoms-demo',
-    version: process.env.APP_VERSION ?? '0.1.0-m0',
+    version: process.env.APP_VERSION ?? '0.1.0',
     mode,
     /** Which AgentRuntime the run route will use (supplementary plan §1). */
     agentRuntime: agentRuntimeName(),

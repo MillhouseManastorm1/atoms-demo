@@ -1,10 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { cx, Spinner } from '@/components/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { cx, ModeToggle, Spinner } from '@/components/ui';
 import { stepCardsFromEvents, type StepCard } from '@/lib/client/events';
-import { PRESET_PROMPTS } from '@/lib/presets';
-import type { ChatMessage, ProjectDetail, RunEvent, VersionSummary } from '@/lib/types';
+import {
+  agentDisplay,
+  latestAgent,
+  latestSuggestions,
+  suggestionsFromEvents,
+} from '@/lib/client/view-model';
+import { chipsFor } from '@/lib/presets';
+import type { ChatMessage, ProjectDetail, ProjectMode, RunEvent, VersionSummary } from '@/lib/types';
 
 /**
  * Left column of the workspace (blueprint v4.1 §1.2.3): identity header, chat
@@ -46,9 +52,13 @@ export type ChatPaneProps = {
   /** Present while an element is selected in the preview. */
   selectedElement: SelectedElement | null;
   onClearSelection: () => void;
+  /** Engineer / Team switch (QA P0#3) — the project's stored mode. */
+  mode: ProjectMode;
+  onModeChange: (mode: ProjectMode) => void;
+  modeBusy: boolean;
+  /** True while the preview shows an unresolved runtime error (Crash Lab). */
+  runtimeErrorActive: boolean;
 };
-
-const SUGGESTIONS = PRESET_PROMPTS;
 
 /** A short, honest one-liner for the failure classes the pipeline can produce. */
 function failureHint(error: string | undefined): string {
@@ -86,14 +96,47 @@ export default function ChatPane({
   onRemix,
   selectedElement,
   onClearSelection,
+  mode,
+  onModeChange,
+  modeBusy,
+  runtimeErrorActive,
 }: ChatPaneProps) {
   const [draft, setDraft] = useState('');
+  const streamRef = useRef<HTMLDivElement>(null);
   const running = run?.phase === 'running';
   const versionsById = useMemo(() => {
     const map = new Map<string, VersionSummary>();
     for (const version of detail.versions) map.set(version.id, version);
     return map;
   }, [detail.versions]);
+
+  /**
+   * Suggestions belong to the code that is open (QA P0#4): the model's own three
+   * for the newest committed version, else the per-project defaults. The Crewboard
+   * follow-ups used to be hard-coded on every project.
+   */
+  const chipSet = useMemo(
+    () =>
+      chipsFor({
+        seedKey: detail.project.seedKey,
+        suggestions:
+          suggestionsFromEvents(run?.events ?? []).length === 3
+            ? suggestionsFromEvents(run?.events ?? [])
+            : latestSuggestions(detail.messages),
+        runtimeErrorActive,
+      }),
+    [detail.messages, detail.project.seedKey, run?.events, runtimeErrorActive],
+  );
+
+  /**
+   * Keep the newest message in view (QA P1#5): the first paint used to sit at the
+   * top of the transcript with the fresh reply and the Version card off-screen.
+   */
+  useEffect(() => {
+    const element = streamRef.current;
+    if (!element) return;
+    element.scrollTop = element.scrollHeight;
+  }, [detail.project.id, detail.messages.length, localMessages.length, run?.events.length]);
 
   const submit = (value: string) => {
     const prompt = value.trim();
@@ -114,7 +157,7 @@ export default function ChatPane({
             <span className="font-normal text-neutral-500">Engineer</span>
           </p>
           <p className="truncate text-[11px] text-neutral-400">
-            {detail.project.mode === 'team' ? 'Team mode · Mike routes, Alex builds' : 'Engineer mode · single stage'}
+            {mode === 'team' ? 'Team mode · Mike routes, Alex builds' : 'Engineer mode · single stage'}
           </p>
         </div>
         <span className="ml-auto font-mono text-[10px] text-neutral-400">
@@ -122,7 +165,11 @@ export default function ChatPane({
         </span>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" data-testid="chat-stream">
+      <div
+        ref={streamRef}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
+        data-testid="chat-stream"
+      >
         {detail.messages.length === 0 && localMessages.length === 0 && !run ? (
           <div
             className="mx-auto mt-6 max-w-[92%] rounded-2xl border border-dashed border-[#E5E7EB] bg-white/70 px-4 py-5 text-center"
@@ -172,20 +219,30 @@ export default function ChatPane({
       </div>
 
       <div className="border-t border-[#E5E7EB] px-4 py-3">
-        <div className="mb-2 flex flex-wrap gap-2">
-          {SUGGESTIONS.map((suggestion) => (
-            <button
-              key={suggestion}
-              type="button"
-              onClick={() => setDraft(suggestion)}
-              disabled={running}
-              data-testid="preset-chip"
-              className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300 disabled:opacity-40"
-            >
-              {suggestion}
-            </button>
-          ))}
-        </div>
+        {chipSet.hint ? (
+          <p className="mb-2 text-[11px] text-neutral-500" data-testid="chip-hint">
+            {chipSet.hint}
+          </p>
+        ) : null}
+        {chipSet.chips.length > 0 ? (
+          <div
+            className="mb-2 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1"
+            data-testid="preset-chips"
+          >
+            {chipSet.chips.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => setDraft(suggestion)}
+                disabled={running}
+                data-testid="preset-chip"
+                className="shrink-0 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300 disabled:opacity-40"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-2.5 shadow-sm">
           {selectedElement ? (
@@ -213,6 +270,8 @@ export default function ChatPane({
             </div>
           ) : null}
           <textarea
+            id="composer-input"
+            name="composer-input"
             value={draft}
             data-testid="composer-input"
             onChange={(event) => setDraft(event.target.value)}
@@ -231,10 +290,18 @@ export default function ChatPane({
             }
             className="w-full resize-none bg-transparent px-1 text-sm text-neutral-800 outline-none placeholder:text-neutral-400"
           />
-          <div className="mt-1 flex items-center justify-between">
-            <span className="font-mono text-[10px] text-neutral-400">
-              {draft.length}/4000 · {detail.project.mode}
-            </span>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ModeToggle
+                value={mode}
+                onChange={onModeChange}
+                disabled={running || modeBusy}
+                testId="composer-mode-toggle"
+              />
+              <span className="font-mono text-[10px] text-neutral-400">
+                {draft.length}/4000 · {mode}
+              </span>
+            </div>
             {running ? (
               <button
                 type="button"
@@ -305,10 +372,10 @@ function MessageBlock({
     <article className="rounded-2xl border border-[#E5E7EB] bg-white p-3" data-testid="chat-message" data-role="assistant" data-agent={message.agent ?? 'Alex'}>
       <header className="mb-2 flex items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF0FF] text-[10px] font-semibold text-[#4F6BFF]">
-          {(message.agent ?? 'A').slice(0, 1)}
+          {agentDisplay(message.agent).name.slice(0, 1)}
         </span>
-        <span className="text-xs font-medium text-neutral-700">{message.agent ?? 'Alex'}</span>
-        <span className="text-[11px] text-neutral-400">· Engineer</span>
+        <span className="text-xs font-medium text-neutral-700">{agentDisplay(message.agent).name}</span>
+        <span className="text-[11px] text-neutral-400">· {agentDisplay(message.agent).role}</span>
         <span className="ml-auto font-mono text-[10px] text-neutral-400">
           {new Date(message.createdAt).toLocaleTimeString()}
         </span>
@@ -435,14 +502,17 @@ function LiveRunCard({
 }) {
   const running = run.phase === 'running';
   const failed = run.phase === 'failed';
+  // QA P1#7: the live card follows the newest `agent.switch` instead of always
+  // saying "Alex · Engineer", so a Team run shows Mike while he is planning.
+  const agent = latestAgent(run.events);
   return (
     <article className="rounded-2xl border border-[#4F6BFF]/40 bg-white p-3">
       <header className="mb-2 flex items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF0FF] text-[10px] font-semibold text-[#4F6BFF]">
-          A
+          {agent.name.slice(0, 1)}
         </span>
-        <span className="text-xs font-medium text-neutral-700">Alex</span>
-        <span className="text-[11px] text-neutral-400">· Engineer</span>
+        <span className="text-xs font-medium text-neutral-700">{agent.name}</span>
+        <span className="text-[11px] text-neutral-400">· {agent.role}</span>
         <span className="ml-auto font-mono text-[10px] text-neutral-400">
           {running ? 'streaming' : run.phase}
         </span>

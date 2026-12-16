@@ -1,13 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import type { ProjectSummary } from '@/lib/types';
-import { PRESET_PROMPTS } from '@/lib/presets';
+import { ModeToggle } from '@/components/ui';
+import type { ProjectMode, ProjectSummary } from '@/lib/types';
+import { HOME_EXAMPLES } from '@/lib/presets';
 
 /**
  * Home entry state (blueprint v4.1 §1.2.2): centred serif headline, one large
  * rounded composer, example prompts and the recent projects — the same real data
  * the workbench uses, no mock placeholders.
+ *
+ * QA fix (P0#3): submitting from Home now CREATES a project. It used to reuse
+ * whichever project was open, so every idea ran inside the previous project and
+ * the dropdown filled up with rows all called "Untitled project". The mode picked
+ * here travels with the create call, so the run that follows is the mode the user
+ * chose.
  */
 
 export type HomeViewProps = {
@@ -15,10 +22,8 @@ export type HomeViewProps = {
   busy: boolean;
   onOpenProject: (id: string) => void;
   onCreateProject: () => void;
-  onSend: (prompt: string) => void;
+  onSend: (prompt: string, mode: ProjectMode) => void;
 };
-
-const EXAMPLES = PRESET_PROMPTS;
 
 export default function HomeView({
   projects,
@@ -28,11 +33,14 @@ export default function HomeView({
   onSend,
 }: HomeViewProps) {
   const [draft, setDraft] = useState('');
+  const [mode, setMode] = useState<ProjectMode>('engineer');
+
+  const disabled = busy || draft.trim().length === 0;
 
   const submit = () => {
     const prompt = draft.trim();
-    if (prompt.length === 0) return;
-    onSend(prompt);
+    if (prompt.length === 0 || busy) return;
+    onSend(prompt, mode);
     setDraft('');
   };
 
@@ -52,6 +60,8 @@ export default function HomeView({
 
         <div className="mt-7 rounded-3xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
           <textarea
+            id="home-prompt"
+            name="home-prompt"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -63,16 +73,26 @@ export default function HomeView({
             rows={3}
             maxLength={4000}
             placeholder="Ask the team to bring your idea to life"
+            data-testid="home-composer"
             className="w-full resize-none bg-transparent px-2 py-1 text-sm text-neutral-800 outline-none placeholder:text-neutral-400"
           />
-          <div className="flex items-center justify-between px-1">
-            <span className="font-mono text-[10px] text-neutral-400">{draft.length}/4000</span>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <ModeToggle
+                value={mode}
+                onChange={setMode}
+                disabled={busy}
+                testId="home-mode-toggle"
+              />
+              <span className="font-mono text-[10px] text-neutral-400">{draft.length}/4000</span>
+            </div>
             <button
               type="button"
               onClick={submit}
-              disabled={draft.trim().length === 0}
+              disabled={disabled}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-[#4F6BFF] text-white disabled:opacity-40"
-              title="Send to the team"
+              title="Create a project from this prompt"
+              data-testid="home-send"
             >
               ↑
             </button>
@@ -80,11 +100,12 @@ export default function HomeView({
         </div>
 
         <div className="mt-3 flex flex-wrap justify-center gap-2">
-          {EXAMPLES.map((example) => (
+          {HOME_EXAMPLES.map((example) => (
             <button
               key={example}
               type="button"
               onClick={() => setDraft(example)}
+              data-testid="home-example"
               className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs text-neutral-600 hover:border-neutral-300"
             >
               {example}

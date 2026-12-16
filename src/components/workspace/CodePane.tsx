@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '@/components/ui';
+import { streamingPaths, type StreamingFiles } from '@/lib/client/streaming';
 import type { ProjectDetail, VersionDiff } from '@/lib/types';
 
 /**
@@ -12,6 +13,12 @@ import type { ProjectDetail, VersionDiff } from '@/lib/types';
  * validates it and appends `Version N+1 (source: "manual")`. The Diff view renders
  * the diff the SERVER computed from the two stored snapshots — never a
  * client-side reconstruction.
+ *
+ * QA fix (P0#2): while a run is open the panel renders the *streaming* content
+ * (`streaming`, built in `WorkspaceApp` from the real `file.start`/`file.delta`
+ * events) instead of the last committed snapshot, so the 8–30 s of generation is
+ * visible as code arriving. It is read-only by construction: a half-written file
+ * cannot be saved, and Save/Discard are disabled while it streams.
  */
 
 export type CodePaneProps = {
@@ -19,23 +26,45 @@ export type CodePaneProps = {
   activePath: string | null;
   onSelectPath: (path: string | null) => void;
   onSave: (files: Record<string, string>) => Promise<void>;
+  /** Live content of the files the run in progress is writing; null when idle. */
+  streaming: StreamingFiles | null;
 };
 
-export default function CodePane({ detail, activePath, onSelectPath, onSave }: CodePaneProps) {
-  const paths = useMemo(() => Object.keys(detail.files).sort(), [detail.files]);
+export default function CodePane({
+  detail,
+  activePath,
+  onSelectPath,
+  onSave,
+  streaming,
+}: CodePaneProps) {
+  const streamingActive = streaming !== null && streaming.order.length > 0;
+  const committedPaths = useMemo(() => Object.keys(detail.files).sort(), [detail.files]);
+  const paths = useMemo(
+    () => (streamingActive ? streamingPaths(streaming, committedPaths) : committedPaths),
+    [committedPaths, streaming, streamingActive],
+  );
   const [draft, setDraft] = useState<Record<string, string>>(detail.files);
   const [mode, setMode] = useState<'code' | 'diff'>('code');
   const [treeOpen, setTreeOpen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraft(detail.files);
     setError(null);
   }, [detail.files]);
 
-  const selectedPath = activePath && draft[activePath] !== undefined ? activePath : (paths[0] ?? null);
-  const selectedSource = selectedPath ? draft[selectedPath] : '';
+  const selectedPath = streamingActive
+    ? (streaming.activePath ?? streaming.order[0] ?? null)
+    : activePath && draft[activePath] !== undefined
+      ? activePath
+      : (paths[0] ?? null);
+  const selectedSource = streamingActive
+    ? (selectedPath ? (streaming.contents[selectedPath] ?? '') : '')
+    : selectedPath
+      ? draft[selectedPath]
+      : '';
   const dirty = useMemo(() => {
     const draftKeys = Object.keys(draft).sort();
     const savedKeys = Object.keys(detail.files).sort();
@@ -44,6 +73,16 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
   }, [draft, detail.files]);
 
   const lineCount = selectedSource.split('\n').length;
+  // A half-written file has no meaningful diff, so the panel stays on Code.
+  const effectiveMode = streamingActive ? 'code' : mode;
+
+  // Follow the writer: the newest chunk has to be the line you can see.
+  useEffect(() => {
+    if (!streamingActive) return;
+    const element = editorRef.current;
+    if (!element) return;
+    element.scrollTop = element.scrollHeight;
+  }, [selectedSource, streamingActive]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -84,9 +123,10 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
           <button
             type="button"
             onClick={() => setMode('diff')}
+            disabled={streamingActive}
             data-testid="code-mode-diff"
             className={cx(
-              'rounded-full px-2.5 py-1 text-xs',
+              'rounded-full px-2.5 py-1 text-xs disabled:opacity-40',
               mode === 'diff' ? 'bg-[#EBF0FF] text-[#4F6BFF]' : 'text-neutral-500',
             )}
           >
@@ -95,15 +135,27 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
         </div>
 
         <span className="truncate font-mono text-[11px] text-neutral-400">
-          {mode === 'code' ? (selectedPath ?? 'no files') : `v${detail.diff?.from?.number ?? '–'} → v${detail.diff?.to.number ?? '–'}`}
+          {effectiveMode === 'code'
+            ? (selectedPath ?? 'no files')
+            : `v${detail.diff?.from?.number ?? '–'} → v${detail.diff?.to.number ?? '–'}`}
         </span>
 
         <div className="ml-auto flex items-center gap-2">
-          {dirty ? <span className="text-[11px] text-amber-600">unsaved changes</span> : null}
+          {streamingActive ? (
+            <span
+              className="flex items-center gap-1.5 text-[11px] font-medium text-[#4F6BFF]"
+              data-testid="code-streaming-note"
+            >
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#4F6BFF]" />
+              Alex is writing {selectedPath ?? 'files'}…
+            </span>
+          ) : dirty ? (
+            <span className="text-[11px] text-amber-600">unsaved changes</span>
+          ) : null}
           <button
             type="button"
             onClick={() => setDraft(detail.files)}
-            disabled={!dirty || saving}
+            disabled={!dirty || saving || streamingActive}
             className="rounded-full border border-[#E5E7EB] px-3 py-1 text-xs text-neutral-600 disabled:opacity-40"
           >
             Discard
@@ -111,7 +163,7 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
           <button
             type="button"
             onClick={handleSave}
-            disabled={!dirty || saving}
+            disabled={!dirty || saving || streamingActive}
             className="rounded-full bg-[#4F6BFF] px-3 py-1 text-xs font-medium text-white disabled:opacity-40"
           >
             {saving ? 'Saving…' : 'Save as new version'}
@@ -154,8 +206,8 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
         ) : null}
 
         <div className="min-h-0 flex-1">
-          {mode === 'code' ? (
-            <div className="flex h-full overflow-auto bg-white">
+          {effectiveMode === 'code' ? (
+            <div ref={editorRef} className="flex h-full overflow-auto bg-white">
               <div className="select-none border-r border-[#E5E7EB] bg-[#FCFCFB] px-2 py-3 text-right font-mono text-[11px] leading-5 text-neutral-300">
                 {Array.from({ length: lineCount }, (_, index) => (
                   <div key={index}>{index + 1}</div>
@@ -163,15 +215,17 @@ export default function CodePane({ detail, activePath, onSelectPath, onSave }: C
               </div>
               <textarea
                 value={selectedSource}
+                readOnly={streamingActive}
                 onChange={(event) => {
-                  if (!selectedPath) return;
+                  if (!selectedPath || streamingActive) return;
                   const next = event.target.value;
                   setDraft((previous) => ({ ...previous, [selectedPath]: next }));
                 }}
                 spellCheck={false}
                 rows={Math.max(lineCount, 12)}
                 data-testid="code-editor"
-                className="min-h-full flex-1 resize-none whitespace-pre bg-white px-3 py-3 font-mono text-[11px] leading-5 text-neutral-800 outline-none"
+                data-streaming={streamingActive ? 'true' : 'false'}
+                className="min-h-full flex-1 resize-none whitespace-pre bg-white px-3 py-3 font-mono text-[11px] leading-5 text-neutral-800 outline-none read-only:text-neutral-600"
                 aria-label={`Edit ${selectedPath ?? 'file'}`}
               />
             </div>

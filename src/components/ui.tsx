@@ -79,3 +79,54 @@ export function SectionLabel({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+/**
+ * Engineer / Team switch (QA P0#3).
+ *
+ * Engineer: one stage, faster. Team: Mike plans first, then Alex writes the files.
+ * The two labels carry that in their `title`, so the control is legible without a
+ * paragraph of help text next to the composer.
+ */
+export const MODE_HELP: Record<'engineer' | 'team', string> = {
+  engineer: 'Engineer — one stage, faster: Alex writes the files directly.',
+  team: 'Team — Mike plans the change first, then Alex writes the files.',
+};
+
+export function ModeToggle({
+  value,
+  onChange,
+  disabled,
+  testId = 'mode-toggle',
+}: {
+  value: 'engineer' | 'team';
+  onChange: (mode: 'engineer' | 'team') => void;
+  disabled?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div
+      className="flex items-center gap-0.5 rounded-full border border-[#E5E7EB] bg-white p-0.5"
+      role="group"
+      aria-label="Execution mode"
+      data-testid={testId}
+    >
+      {(['engineer', 'team'] as const).map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          onClick={() => onChange(mode)}
+          disabled={disabled}
+          title={MODE_HELP[mode]}
+          aria-pressed={value === mode}
+          data-testid={`mode-${mode}`}
+          className={cx(
+            'rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize transition disabled:opacity-40',
+            value === mode ? 'bg-[#EBF0FF] text-[#4F6BFF]' : 'text-neutral-500 hover:text-neutral-900',
+          )}
+        >
+          {mode}
+        </button>
+      ))}
+    </div>
+  );
+}

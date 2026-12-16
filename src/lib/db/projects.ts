@@ -235,6 +235,29 @@ export async function deleteProject(workspaceId: string, projectId: string): Pro
   }
 }
 
+/**
+ * Change the execution mode of one project (QA P0#3).
+ *
+ * The mode is what `POST /runs` reads to decide Engineer vs Team, so switching it
+ * here is what keeps the header badge and the next run in agreement. Workspace
+ * scoped exactly like every other lookup; a foreign id is a 404, never an update.
+ */
+export async function setProjectMode(
+  workspaceId: string,
+  projectId: string,
+  mode: ProjectMode,
+): Promise<void> {
+  const db = getDb();
+  const updated = await db
+    .update(projects)
+    .set({ mode, updatedAt: new Date() })
+    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
+    .returning({ id: projects.id });
+  if (updated.length === 0) {
+    throw new AppError('NOT_FOUND', 'Project not found in this workspace.');
+  }
+}
+
 export type SaveFilesInput = {
   files: Record<string, string>;
   label?: string;

@@ -83,6 +83,20 @@ export function deleteProject(id: string): Promise<{ deleted: string }> {
   });
 }
 
+/**
+ * Change a project's execution mode (QA P0#3). Returns the refreshed detail, so the
+ * caller replaces `detail` with the server's answer instead of patching local state.
+ */
+export function updateProjectMode(
+  id: string,
+  mode: 'engineer' | 'team',
+): Promise<ProjectDetail> {
+  return request<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ mode }),
+  });
+}
+
 export function saveProjectFiles(
   id: string,
   files: Record<string, string>,
