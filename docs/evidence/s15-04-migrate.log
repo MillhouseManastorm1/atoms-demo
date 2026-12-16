@@ -1,0 +1,192 @@
+# S15-04 - drizzle migrations applied to a real PostgreSQL
+# generated: 2026-12-16T13:08:55+07:00
+# cluster: throwaway initdb instance owned by this run, 127.0.0.1:55433 (NOT the app's database, NOT production)
+# database: atoms_s15_04 (created fresh by this card)
+# url: postgresql://postgres@127.0.0.1:55433/atoms_s15_04   (trust auth on a loopback-only throwaway cluster, no secret in it)
+
+## 1. Server and database
+PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.51.36260, 64-bit
+postgres|postgres
+
+## 2. Before: tables in the brand-new database
+
+$ psql -c "select tablename from pg_tables where schemaname='public' order by 1"
+ tablename 
+-----------
+(0 rows)
+
+
+## 3. The repository migration command (package.json db:migrate -> drizzle-kit migrate)
+$ DATABASE_URL=postgresql://postgres@127.0.0.1:55433/atoms_s15_04 npm run db:migrate
+
+> atoms-demo@0.1.0 db:migrate
+> drizzle-kit migrate
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file 'F:\hand\技术文档\temp\demo\drizzle.config.ts'
+Using 'postgres' driver for database querying
+[⣷] applying migrations...[2K[1G[✓] migrations applied successfully!-> exit=0
+
+## 4. After: tables
+
+$ psql -c "select tablename from pg_tables where schemaname='public' order by 1"
+  tablename   
+--------------
+ messages
+ projects
+ publications
+ versions
+ workspaces
+(5 rows)
+
+
+## 5. Both migrations recorded in drizzle.__drizzle_migrations
+
+$ psql -c "select id, hash, created_at from drizzle.__drizzle_migrations order by id"
+ id |                               hash                               |  created_at   
+----+------------------------------------------------------------------+---------------
+  1 | 02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584 | 1797348269891
+  2 | 9413e76fa3824ef77ffc8f031d6566f7ce43a79722353ec21a1e6da14b3cf64f | 1797399376105
+(2 rows)
+
+
+## 6. publications as PostgreSQL sees it
+
+$ psql -c "\d+ publications"
+                                                    Table "public.publications"
+     Column      |           Type           | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+-----------------+--------------------------+-----------+----------+---------+----------+-------------+--------------+-------------
+ project_id      | text                     |           | not null |         | extended |             |              | 
+ slug            | text                     |           | not null |         | extended |             |              | 
+ live_version_id | text                     |           | not null |         | extended |             |              | 
+ title           | text                     |           | not null |         | extended |             |              | 
+ is_active       | boolean                  |           | not null | true    | plain    |             |              | 
+ published_at    | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+ updated_at      | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+ unpublished_at  | timestamp with time zone |           |          |         | plain    |             |              | 
+Indexes:
+    "publications_pkey" PRIMARY KEY, btree (project_id)
+    "publications_slug_unique" UNIQUE CONSTRAINT, btree (slug)
+Check constraints:
+    "publications_slug_length_check" CHECK (char_length(slug) = 16)
+Foreign-key constraints:
+    "publications_project_id_projects_id_fk" FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    "publications_project_live_version_fkey" FOREIGN KEY (project_id, live_version_id) REFERENCES versions(project_id, id) ON DELETE RESTRICT
+Not-null constraints:
+    "publications_project_id_not_null" NOT NULL "project_id"
+    "publications_slug_not_null" NOT NULL "slug"
+    "publications_live_version_id_not_null" NOT NULL "live_version_id"
+    "publications_title_not_null" NOT NULL "title"
+    "publications_is_active_not_null" NOT NULL "is_active"
+    "publications_published_at_not_null" NOT NULL "published_at"
+    "publications_updated_at_not_null" NOT NULL "updated_at"
+Access method: heap
+
+
+## 7. versions as PostgreSQL sees it (note the two unique constraints)
+
+$ psql -c "\d+ versions"
+                                                      Table "public.versions"
+    Column    |           Type           | Collation | Nullable |   Default   | Storage  | Compression | Stats target | Description 
+--------------+--------------------------+-----------+----------+-------------+----------+-------------+--------------+-------------
+ id           | text                     |           | not null |             | extended |             |              | 
+ project_id   | text                     |           | not null |             | extended |             |              | 
+ number       | integer                  |           | not null |             | plain    |             |              | 
+ source       | text                     |           | not null | 'ai'::text  | extended |             |              | 
+ label        | text                     |           | not null |             | extended |             |              | 
+ prompt       | text                     |           | not null | ''::text    | extended |             |              | 
+ files_json   | jsonb                    |           | not null |             | extended |             |              | 
+ summary_json | jsonb                    |           | not null | '{}'::jsonb | extended |             |              | 
+ created_at   | timestamp with time zone |           | not null | now()       | plain    |             |              | 
+Indexes:
+    "versions_pkey" PRIMARY KEY, btree (id)
+    "versions_project_id_id_key" UNIQUE CONSTRAINT, btree (project_id, id)
+    "versions_project_id_number_key" UNIQUE CONSTRAINT, btree (project_id, number)
+Foreign-key constraints:
+    "versions_project_id_projects_id_fk" FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+Referenced by:
+    TABLE "publications" CONSTRAINT "publications_project_live_version_fkey" FOREIGN KEY (project_id, live_version_id) REFERENCES versions(project_id, id) ON DELETE RESTRICT
+Not-null constraints:
+    "versions_id_not_null" NOT NULL "id"
+    "versions_project_id_not_null" NOT NULL "project_id"
+    "versions_number_not_null" NOT NULL "number"
+    "versions_source_not_null" NOT NULL "source"
+    "versions_label_not_null" NOT NULL "label"
+    "versions_prompt_not_null" NOT NULL "prompt"
+    "versions_files_json_not_null" NOT NULL "files_json"
+    "versions_summary_json_not_null" NOT NULL "summary_json"
+    "versions_created_at_not_null" NOT NULL "created_at"
+Access method: heap
+
+
+## 8. The two foreign keys, read back from pg_constraint
+
+$ psql -c "select conname, contype, pg_get_constraintdef(oid) as definition from pg_constraint where conrelid='publications'::regclass and contype='f' order by conname"
+                conname                 | contype |                                            definition                                            
+----------------------------------------+---------+--------------------------------------------------------------------------------------------------
+ publications_project_id_projects_id_fk | f       | FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+ publications_project_live_version_fkey | f       | FOREIGN KEY (project_id, live_version_id) REFERENCES versions(project_id, id) ON DELETE RESTRICT
+(2 rows)
+
+
+## 9. The unique keys that back the composite foreign key
+
+$ psql -c "select c.conname, pg_get_constraintdef(c.oid) as definition from pg_constraint c where c.conrelid='public.versions'::regclass and c.contype='u' order by 1"
+            conname             |         definition          
+--------------------------------+-----------------------------
+ versions_project_id_id_key     | UNIQUE (project_id, id)
+ versions_project_id_number_key | UNIQUE (project_id, number)
+(2 rows)
+
+
+## 10. has_table_privilege / catalogue check that every contract column exists
+
+$ psql -c "select column_name, data_type, is_nullable, column_default from information_schema.columns where table_name='publications' order by ordinal_position"
+   column_name   |        data_type         | is_nullable | column_default 
+-----------------+--------------------------+-------------+----------------
+ project_id      | text                     | NO          | 
+ slug            | text                     | NO          | 
+ live_version_id | text                     | NO          | 
+ title           | text                     | NO          | 
+ is_active       | boolean                  | NO          | true
+ published_at    | timestamp with time zone | NO          | now()
+ updated_at      | timestamp with time zone | NO          | now()
+ unpublished_at  | timestamp with time zone | YES         | 
+(8 rows)
+
+
+## 11. Idempotence: running the same migration a second time is a no-op
+$ DATABASE_URL=postgresql://postgres@127.0.0.1:55433/atoms_s15_04 npm run db:migrate   (second run)
+
+> atoms-demo@0.1.0 db:migrate
+> drizzle-kit migrate
+
+No config path provided, using default 'drizzle.config.ts'
+Reading config file 'F:\hand\技术文档\temp\demo\drizzle.config.ts'
+Using 'postgres' driver for database querying
+[⣷] applying migrations...{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P06',
+  message: 'schema "drizzle" already exists, skipping',
+  file: 'schemacmds.c',
+  line: '135',
+  routine: 'CreateSchemaCommand'
+}
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P07',
+  message: 'relation "__drizzle_migrations" already exists, skipping',
+  file: 'parse_utilcmd.c',
+  line: '211',
+  routine: 'transformCreateStmt'
+}
+[2K[1G[✓] migrations applied successfully!-> exit=0
+
+$ psql -c "select count(*) as recorded_migrations from drizzle.__drizzle_migrations"
+ recorded_migrations 
+---------------------
+                   2
+(1 row)
+

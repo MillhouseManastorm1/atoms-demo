@@ -1,0 +1,8 @@
+# S15-04 gate: npm run typecheck (tsc --noEmit)
+# generated: 2026-12-16T13:18:12+07:00
+$ npm run typecheck
+
+> atoms-demo@0.1.0 typecheck
+> tsc --noEmit
+
+-> exit=0

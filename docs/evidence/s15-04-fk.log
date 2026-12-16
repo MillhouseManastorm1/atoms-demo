@@ -1,0 +1,109 @@
+# S15-04 - the composite foreign key does its job (real PostgreSQL 18.7)
+# generated: 2026-12-16T13:11:24+07:00
+# database: atoms_s15_04 on the throwaway cluster 127.0.0.1:55433, after s15-04-migrate.log
+# Fixtures: two projects in one workspace, one version each.
+#   workspaces: w_fk      projects: proj_a / proj_b    versions: ver_a1 (proj_a) / ver_b1 (proj_b)
+
+## 1. Fixtures
+
+$ psql -c "insert into workspaces (id, token_hash) values ('w_fk', '0000000000000000000000000000000000000000000000000000000000000000')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "insert into projects (id, workspace_id, title) values ('proj_a', 'w_fk', 'Project A')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "insert into projects (id, workspace_id, title) values ('proj_b', 'w_fk', 'Project B')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "insert into versions (id, project_id, number, label, prompt, files_json) values ('ver_a1', 'proj_a', 1, 'Version 1', '', '{}')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "insert into versions (id, project_id, number, label, prompt, files_json) values ('ver_b1', 'proj_b', 1, 'Version 1', '', '{}')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "select id, project_id from versions order by id"
+   id   | project_id 
+--------+------------
+ ver_a1 | proj_a
+ ver_b1 | proj_b
+(2 rows)
+
+-> exit=0
+
+## 2. POSITIVE CONTROL - publishing project A against its own version succeeds
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_a', 'AbCdEfGhIjKlMnPQ', 'ver_a1', 'Project A')"
+INSERT 0 1
+-> exit=0
+
+$ psql -c "select project_id, slug, live_version_id, is_active, unpublished_at is null as not_unpublished from publications"
+ project_id |       slug       | live_version_id | is_active | not_unpublished 
+------------+------------------+-----------------+-----------+-----------------
+ proj_a     | AbCdEfGhIjKlMnPQ | ver_a1          | t         | t
+(1 row)
+
+-> exit=0
+
+## 3. DoD: CROSS-PROJECT live_version_id is rejected by PostgreSQL natively
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_b', 'ZzYyXwWvUtSrQpOn', 'ver_a1', 'Project B')"
+ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+DETAIL:  Key (project_id, live_version_id)=(proj_b, ver_a1) is not present in table "versions".
+-> exit=1
+# ^ expected: ERROR 23503 insert or update on table "publications" violates foreign key
+#   constraint "publications_project_live_version_fkey"; Detail: Key (project_id, live_version_id)=(proj_b, ver_a1) is not present in table "versions".
+
+## 4. Same rejection on the UPDATE path (re-pointing the live version across projects)
+
+$ psql -c "update publications set live_version_id = 'ver_b1' where project_id = 'proj_a'"
+ERROR:  insert or update on table "publications" violates foreign key constraint "publications_project_live_version_fkey"
+DETAIL:  Key (project_id, live_version_id)=(proj_a, ver_b1) is not present in table "versions".
+-> exit=1
+
+## 5. ON DELETE RESTRICT: deleting a published version is refused
+
+$ psql -c "delete from versions where id = 'ver_a1'"
+ERROR:  update or delete on table "versions" violates RESTRICT setting of foreign key constraint "publications_project_live_version_fkey" on table "publications"
+DETAIL:  Key (project_id, id)=(proj_a, ver_a1) is referenced from table "publications".
+-> exit=1
+# ^ expected: ERROR 23503 update or delete on table "versions" violates foreign key constraint "publications_project_live_version_fkey" ... ON DELETE RESTRICT
+
+## 6. Other contract guards, each enforced by PostgreSQL
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_b', 'AbCdEfGhIjKlMnP', 'ver_b1', 'Project B')"
+ERROR:  new row for relation "publications" violates check constraint "publications_slug_length_check"
+DETAIL:  Failing row contains (proj_b, AbCdEfGhIjKlMnP, ver_b1, Project B, t, 2026-12-16 10:41:25.443054+04:30, 2026-12-16 10:41:25.443054+04:30, null).
+-> exit=1
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_b', 'AbCdEfGhIjKlMnPQ', 'ver_b1', 'Project B')"
+ERROR:  duplicate key value violates unique constraint "publications_slug_unique"
+DETAIL:  Key (slug)=(AbCdEfGhIjKlMnPQ) already exists.
+-> exit=1
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_a', 'MnPQAbCdEfGhIjKl', 'ver_a1', 'Project A')"
+ERROR:  duplicate key value violates unique constraint "publications_pkey"
+DETAIL:  Key (project_id)=(proj_a) already exists.
+-> exit=1
+
+$ psql -c "insert into publications (project_id, slug, live_version_id, title) values ('proj_b', 'ZzYyXwWvUtSrQpOn', 'ver_b1', 'Project B')"
+INSERT 0 1
+-> exit=0
+
+## 7. Judgement-call probe for Atlas: deleting a project that has a publication
+# The contract freezes ON DELETE RESTRICT on (project_id, live_version_id).
+# projects has ON DELETE CASCADE to publications AND to versions; the cascade
+# order between the two children is not guaranteed by PostgreSQL, so a project
+# delete MIGHT hit the RESTRICT. Observed behaviour, inside a transaction that
+# is rolled back either way (nothing below is committed):
+
+$ psql -c "begin; delete from projects where id = 'proj_a'; rollback;"
+BEGIN
+DELETE 1
+ROLLBACK
+-> exit=0
+# Result recorded verbatim above; see the card comment for the recommendation.

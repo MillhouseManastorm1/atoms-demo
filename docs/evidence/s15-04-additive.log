@@ -1,0 +1,54 @@
+# S15-04 - the migration is purely additive (no destructive statement)
+# generated: 2026-12-16T13:18:37+07:00 on MSYS_NT-10.0-22621
+# files: drizzle/0000_magical_king_cobra.sql (untouched), drizzle/0001_s15_04_publications.sql (new)
+
+## 1. Full text of drizzle/0001_s15_04_publications.sql
+```sql
+CREATE TABLE "publications" (
+	"project_id" text PRIMARY KEY NOT NULL,
+	"slug" text NOT NULL,
+	"live_version_id" text NOT NULL,
+	"title" text NOT NULL,
+	"is_active" boolean DEFAULT true NOT NULL,
+	"published_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"unpublished_at" timestamp with time zone,
+	CONSTRAINT "publications_slug_unique" UNIQUE("slug"),
+	CONSTRAINT "publications_slug_length_check" CHECK (char_length("slug") = 16)
+);
+--> statement-breakpoint
+-- Statement order, hand-adjusted after generation: drizzle-kit emits the
+-- ALTER TABLE "versions" ... UNIQUE last, but the composite foreign key below
+-- references exactly that unique key, so it must exist first or PostgreSQL
+-- rejects the migration with "there is no unique constraint matching given
+-- keys for referenced table \"versions\"". No statement was changed.
+ALTER TABLE "versions" ADD CONSTRAINT "versions_project_id_id_key" UNIQUE("project_id","id");--> statement-breakpoint
+ALTER TABLE "publications" ADD CONSTRAINT "publications_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "publications" ADD CONSTRAINT "publications_project_live_version_fkey" FOREIGN KEY ("project_id","live_version_id") REFERENCES "public"."versions"("project_id","id") ON DELETE restrict ON UPDATE no action;
+```
+
+## 2. Statement types in 0001
+      3 ALTER TABLE
+      1 CREATE TABLE
+
+## 3. Destructive-statement scan over 0001 (DROP / TRUNCATE / ALTER COLUMN / RENAME / DELETE FROM)
+destructive_hits=0
+
+## 4. The baseline migration is byte-identical to the one tagged v1.0-submission
+git_diff_lines=0
+sha256_0000_working_tree=02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+sha256_0000_at_v1.0=02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584
+
+## 5. What 0001 adds, one line per object
+- CREATE TABLE publications: project_id, slug, live_version_id, title, is_active, published_at, updated_at, unpublished_at
+- CONSTRAINT publications_slug_unique UNIQUE(slug)
+- CONSTRAINT publications_slug_length_check CHECK (char_length(slug) = 16)
+- CONSTRAINT publications_project_id_projects_id_fk FOREIGN KEY (project_id) -> projects(id) ON DELETE CASCADE
+- CONSTRAINT publications_project_live_version_fkey FOREIGN KEY (project_id, live_version_id) -> versions(project_id, id) ON DELETE RESTRICT
+- CONSTRAINT versions_project_id_id_key UNIQUE(project_id, id)  [ALTER TABLE ADD CONSTRAINT: index only, no column change, no rewrite]
+
+## 6. Rows already in the four v1.0 tables are out of scope of 0001
+No statement in 0001 references workspaces / projects / messages, and the single
+ALTER TABLE targets versions only to ADD a UNIQUE constraint (backed by a new index).
+Verified against a real PostgreSQL 18.7 cluster in docs/evidence/s15-04-migrate.log
+and docs/evidence/s15-04-fk.log: 0000 then 0001 applied to a fresh database, no error.

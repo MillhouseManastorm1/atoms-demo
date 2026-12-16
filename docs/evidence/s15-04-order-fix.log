@@ -1,0 +1,43 @@
+# S15-04 - the generated migration needed a statement-order fix
+# generated: 2026-12-16T13:00:13+07:00
+# cluster: throwaway initdb instance, 127.0.0.1:55433 (same one as the migrate log)
+
+## 1. Symptom: the file exactly as drizzle-kit generated it
+# Generation order was: CREATE TABLE publications -> project FK -> composite FK
+# -> versions UNIQUE, i.e. the referenced UNIQUE statement came last. The file
+# below is that original order, reconstructed mechanically from the committed
+# file: the SQL comment that records the reason is stripped and the final
+# ALTER TABLE "versions" statement is moved back to its generated position.
+
+$ diff (original generated order vs committed file, comments excluded)
+$ diff E:/Hermes/profiles/backend-forge/cache/scratch/orig-order.sql drizzle/0001_s15_04_publications.sql
+12a13
+> ALTER TABLE "versions" ADD CONSTRAINT "versions_project_id_id_key" UNIQUE("project_id","id");--> statement-breakpoint
+15d15
+< ALTER TABLE "versions" ADD CONSTRAINT "versions_project_id_id_key" UNIQUE("project_id","id");--> statement-breakpoint
+
+$ word-multiset check (order-insensitive): statements identical, only order differs
+word_multiset_identical=true
+
+## 2. Live reproduction on a fresh database (0000 applied, then the generated order)
+$ psql -f drizzle/0000_magical_king_cobra.sql
+exit=0
+$ psql -v ON_ERROR_STOP=1 -f <original generated order>
+CREATE TABLE
+ALTER TABLE
+psql:E:/Hermes/profiles/backend-forge/cache/scratch/orig-order.sql:14: ERROR:  there is no unique constraint matching given keys for referenced table "versions"
+exit=3
+# psql runs statement-by-statement in autocommit, so the CREATE TABLE plus the
+# first ALTER survive this ad-hoc run; the actual migrator (drizzle-orm) wraps
+# the whole file in one transaction and rolls everything back - the migrate log
+# below starts from a genuinely fresh database, which is the authoritative proof.
+# Tables after this ad-hoc run:
+messages
+projects
+publications
+versions
+workspaces
+(throwaway check database dropped)
+
+## 3. The committed file (fixed order) applies cleanly - see s15-04-migrate.log,
+##    which runs the repository command npm run db:migrate on a fresh database.
