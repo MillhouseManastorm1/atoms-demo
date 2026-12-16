@@ -47,6 +47,7 @@ export default function CodePane({
   const [mode, setMode] = useState<'code' | 'diff'>('code');
   const [treeOpen, setTreeOpen] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -93,6 +94,39 @@ export default function CodePane({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExport = async () => {
+    if (exporting || streamingActive || !detail.version) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/projects/${encodeURIComponent(detail.project.id)}/export`, {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        throw new Error(body?.error?.message ?? `export failed (${res.status})`);
+      }
+      const disposition = res.headers.get('content-disposition') ?? '';
+      const match = /filename="([^"]+)"/i.exec(disposition);
+      const filename = match?.[1] ?? `atoms-project-v${detail.version.number}.zip`;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -173,35 +207,55 @@ export default function CodePane({
 
       {error ? (
         <p className="border-b border-red-200 bg-red-50 px-3 py-1.5 font-mono text-[11px] text-red-700">
-          save failed: {error}
+          {error}
         </p>
       ) : null}
 
       <div className="flex min-h-0 flex-1">
         {treeOpen ? (
-          <nav className="w-44 shrink-0 overflow-y-auto border-r border-[#E5E7EB] bg-[#F7F7F5] py-2">
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">
-              Files
-            </p>
-            {paths.map((path) => (
+          <nav className="flex w-44 shrink-0 flex-col border-r border-[#E5E7EB] bg-[#F7F7F5]">
+            <div className="min-h-0 flex-1 overflow-y-auto py-2">
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">
+                Files
+              </p>
+              {paths.map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  onClick={() => {
+                    onSelectPath(path);
+                    setMode('code');
+                  }}
+                  className={cx(
+                    'block w-full truncate px-3 py-1 text-left font-mono text-[11px]',
+                    path === selectedPath
+                      ? 'bg-[#EBF0FF] text-[#4F6BFF]'
+                      : 'text-neutral-600 hover:bg-white',
+                  )}
+                  title={path}
+                >
+                  {path}
+                </button>
+              ))}
+            </div>
+            <div className="shrink-0 border-t border-[#E5E7EB] p-2">
               <button
-                key={path}
                 type="button"
                 onClick={() => {
-                  onSelectPath(path);
-                  setMode('code');
+                  void handleExport();
                 }}
-                className={cx(
-                  'block w-full truncate px-3 py-1 text-left font-mono text-[11px]',
-                  path === selectedPath
-                    ? 'bg-[#EBF0FF] text-[#4F6BFF]'
-                    : 'text-neutral-600 hover:bg-white',
-                )}
-                title={path}
+                disabled={streamingActive || exporting || !detail.version}
+                data-testid="export-project-button"
+                title={
+                  dirty
+                    ? 'Exports the last saved draft version as ZIP (save unsaved edits first to include them)'
+                    : 'Export current draft version as a Source Export ZIP'
+                }
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-center text-[11px] font-medium text-neutral-700 transition hover:border-[#4F6BFF] hover:text-[#4F6BFF] disabled:opacity-40"
               >
-                {path}
+                {exporting ? 'Exporting…' : '↓ Export Project'}
               </button>
-            ))}
+            </div>
           </nav>
         ) : null}
 
@@ -214,6 +268,8 @@ export default function CodePane({
                 ))}
               </div>
               <textarea
+                id="code-editor"
+                name="code-editor"
                 value={selectedSource}
                 readOnly={streamingActive}
                 onChange={(event) => {
