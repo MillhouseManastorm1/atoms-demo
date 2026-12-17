@@ -139,7 +139,7 @@ report that it is waiting for them.
 This is the approval policy, not a network or credential problem: `git ls-remote origin`
 succeeds from the same shell (§1), so the remote is reachable and the credential helper
 works for reads. The command was attempted **once** and not retried by any other route,
-and `approvals.*` was not modified. Per the card, the card was blocked
+and `approvals.*` was not modified. Per the card, the task was blocked
 (`kind="needs_input"`) with the exact command for the supervisor, and `master` was left at
 the merge commit with nothing on top, so that `origin/master` after the push would equal
 the merge commit exactly.
@@ -172,9 +172,11 @@ Against the expected values written down in the blocked handoff before the push:
 | `origin v1.0-submission` | tag obj `cd5b622` → commit `26bb507` | `cd5b622…` → `26bb507…` | unchanged |
 | `origin v1.5-submission` | tag obj `79f6b91` → commit `3eafa83` | `79f6b91…` → `3eafa83…` | unchanged |
 
-`git rev-list --left-right --count origin/master...master` → `0 0`: the local branch and
-the remote branch are the same commit, so no history was rewritten and nothing extra
-travelled with the push. `feat/phase2-publish-memory` (`bcc13ad`) was not touched.
+`git rev-list --left-right --count origin/master...master` → `0 0` **at that moment**: the
+local branch and the remote branch were the same commit, so no history was rewritten and
+nothing extra travelled with the push. `feat/phase2-publish-memory` (`bcc13ad`) was not
+touched. (After the evidence commit in §4.3 the same command reads `0 1` — the one
+documentation-only commit below; `origin/master` is still `c551813`.)
 
 ### 4.3 Sequencing of the evidence commit
 
@@ -429,6 +431,28 @@ docs/evidence/tier1-07-backup.log   48 lines  backup verification (both files + 
 
 Both were produced with `set -x` on the host, so the values in this receipt can be traced
 to the command that produced them.
+
+### 7.7 Re-check at handoff (same process, nothing drifted)
+
+A final read-only pass immediately before this card was handed to review, so the numbers
+above are not only post-deploy but still true at handoff:
+
+```
+$ ssh ubuntu@119.28.7.15 'cd /home/ubuntu/atoms-demo && hostname && date -Is && for t in ...; do ...'
+VM-0-6-ubuntu
+2026-12-17T09:11:08+08:00
+projects=157
+versions=313
+messages=498
+workspaces=62
+publications=24
+project_records=0
+```
+
+Simultaneously, `GET http://119.28.7.15/api/health` returned `"tables":6`, `"ok":true`,
+`"uptimeSeconds":1043` — the same app process as the 08:56 probe (§7.1), i.e. no restart
+and no re-migration happened in between, and the row counts are still the pre-deploy
+values.
 
 ---
 
