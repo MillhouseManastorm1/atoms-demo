@@ -1,0 +1,80 @@
+2026-12-17T08:56:49+08:00
++ cd /home/ubuntu/atoms-demo
++ date -Is
++ hostname
+VM-0-6-ubuntu
++ curl -s --max-time 15 http://119.28.7.15/api/health
+{"status":"ok","service":"atoms-demo","version":"0.1.0","mode":"live","agentRuntime":"direct","mockLlm":false,"db":{"driver":"postgres.js","ok":true,"latencyMs":1,"tables":6,"error":null},"guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000},"uptimeSeconds":208,"timestamp":"2026-12-17T00:56:49.708Z","requestId":"1e248c8d-fd9f-4363-aaa4-27897ce8bf83"}
++ echo
++ docker compose ps --format '{{.Name}} {{.Status}} {{.Ports}}'
+atoms-demo-app-1 Up 3 minutes (healthy) 127.0.0.1:3000->3000/tcp
+atoms-demo-caddy-1 Up 33 hours 0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+atoms-demo-postgres-1 Up 31 hours (healthy) 127.0.0.1:5432->5432/tcp
+messages
+project_records
+projects
+publications
+versions
+workspaces
+COUNT projects = + docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select table_name from information_schema.tables where table_schema = current_schema() order by 1'
++ for t in projects versions messages workspaces publications project_records
++ printf 'COUNT %s = ' projects
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from projects'
+157
++ for t in projects versions messages workspaces publications project_records
+COUNT versions = + printf 'COUNT %s = ' versions
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from versions'
+313
+COUNT messages = + for t in projects versions messages workspaces publications project_records
++ printf 'COUNT %s = ' messages
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from messages'
+498
+COUNT workspaces = + for t in projects versions messages workspaces publications project_records
++ printf 'COUNT %s = ' workspaces
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from workspaces'
+62
+COUNT publications = + for t in projects versions messages workspaces publications project_records
++ printf 'COUNT %s = ' publications
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from publications'
+24
+COUNT project_records = + for t in projects versions messages workspaces publications project_records
++ printf 'COUNT %s = ' project_records
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select count(*) from project_records'
+0
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -c '\d project_records'
+                     Table "public.project_records"
+   Column   |           Type           | Collation | Nullable | Default 
+------------+--------------------------+-----------+----------+---------
+ id         | text                     |           | not null | 
+ project_id | text                     |           | not null | 
+ scope      | text                     |           | not null | 
+ collection | text                     |           | not null | 
+ data_json  | jsonb                    |           | not null | 
+ created_at | timestamp with time zone |           | not null | now()
+ updated_at | timestamp with time zone |           | not null | now()
+Indexes:
+    "project_records_pkey" PRIMARY KEY, btree (id)
+    "project_records_project_scope_collection_created_idx" btree (project_id, scope, collection, created_at DESC)
+Check constraints:
+    "project_records_collection_check" CHECK (collection ~ '^[a-z0-9_-]{1,40}$'::text)
+    "project_records_scope_check" CHECK (scope = ANY (ARRAY['preview'::text, 'public'::text]))
+Foreign-key constraints:
+    "project_records_project_id_projects_id_fk" FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+
++ docker compose exec -T postgres psql -U atoms -d atoms_demo -Atc 'select id, hash, created_at from drizzle.__drizzle_migrations order by id'
+1|02a66aee88128003efa188ea87c8ff7d0fc86f8d8db3f262aba7ed1c08c5c584|1797348269891
+2|9413e76fa3824ef77ffc8f031d6566f7ce43a79722353ec21a1e6da14b3cf64f|1797399376105
+3|ad8caeeca63da377b56f44797a68a45c102dbdab0e5fdc3cff647a9a6267aa94|1797442324743
+app-1  |  ✓ Ready in 111ms
+app-1  | [atoms] drizzle migrations applied from /app/drizzle
++ docker compose logs --tail 80 app
++ grep -iE 'migrat|Ready'
++ tail -5
++ docker images --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}'
++ grep atoms-demo-app
+atoms-demo-app:latest sha256:beb0472dbdeadcc45b4a06190736dadd72d6208d829f64d3aceaf6c66a02101f
+atoms-demo-app:pre-s15-12 sha256:1dd07a2431ebb3a4daf43f9d6f04dc19708b8a8d25d4df9206bad8b91dece1a4
+.env 747 2026-12-16 05:14:45.311040631 +0800
++ stat -c '%n %s %y' .env
+=== END OF VERIFY ===
++ echo '=== END OF VERIFY ==='

@@ -1,0 +1,48 @@
++ date -Is
+2026-12-17T08:58:34+08:00
++ hostname
+VM-0-6-ubuntu
++ ls -la /home/ubuntu/backups/
++ grep T1-07
+-rw-rw-r-- 1 ubuntu ubuntu  244453 Dec 17 08:48 atoms_demo_pre-T1-07_20261217T084857.dump
+-rw-rw-r-- 1 ubuntu ubuntu 5934828 Dec 17 08:48 atoms-demo-src-pre-T1-07_20261217T084857.tar.gz
++ sha256sum /home/ubuntu/backups/atoms_demo_pre-T1-07_20261217T084857.dump /home/ubuntu/backups/atoms-demo-src-pre-T1-07_20261217T084857.tar.gz
+d3eb362a096005dd0a4f1965525e23f6873abf46d65f24e1da4d4229caa5901d  /home/ubuntu/backups/atoms_demo_pre-T1-07_20261217T084857.dump
+d068d844312f93b1f88672be2d7334a291ff4d85618eecdd61f5bd88ef6a36b3  /home/ubuntu/backups/atoms-demo-src-pre-T1-07_20261217T084857.tar.gz
++ tar -tzf /home/ubuntu/backups/atoms-demo-src-pre-T1-07_20261217T084857.tar.gz
++ wc -l
+384
++ cd /home/ubuntu/atoms-demo
++ docker compose cp /home/ubuntu/backups/atoms_demo_pre-T1-07_20261217T084857.dump postgres:/tmp/t107_backup_verify.dump
+ atoms-demo-postgres-1 copy /home/ubuntu/backups/atoms_demo_pre-T1-07_20261217T084857.dump to atoms-demo-postgres-1:/tmp/t107_backup_verify.dump Copying
+ atoms-demo-postgres-1 copy /home/ubuntu/backups/atoms_demo_pre-T1-07_20261217T084857.dump to atoms-demo-postgres-1:/tmp/t107_backup_verify.dump Copied
++ echo '=== TOC: TABLE DATA entries ==='
+=== TOC: TABLE DATA entries ===
++ docker compose exec -T postgres pg_restore -l /tmp/t107_backup_verify.dump
++ grep 'TABLE DATA'
+3508; 0 16387 TABLE DATA drizzle __drizzle_migrations atoms
+3509; 0 16395 TABLE DATA public messages atoms
+3510; 0 16404 TABLE DATA public projects atoms
+3513; 0 17328 TABLE DATA public publications atoms
+3511; 0 16416 TABLE DATA public versions atoms
+3512; 0 16429 TABLE DATA public workspaces atoms
++ echo '=== TOC: numbered entries ==='
+=== TOC: numbered entries ===
++ docker compose exec -T postgres pg_restore -l /tmp/t107_backup_verify.dump
++ grep -cE '^[0-9]+;'
+33
++ echo '=== ROW COUNTS READ OUT OF THE ARCHIVE ITSELF ==='
+=== ROW COUNTS READ OUT OF THE ARCHIVE ITSELF ===
++ docker compose exec -T postgres pg_restore -a -f - /tmp/t107_backup_verify.dump
++ awk '/^COPY public\./{t=$2; sub(/^public\./,"",t); next} /^\\.$/{t=""} t!=""{c[t]++} END{for(k in c) print "BACKUP_FILE_ROWS " k " = " c[k]}'
+BACKUP_FILE_ROWS versions = 313
+BACKUP_FILE_ROWS publications = 24
+BACKUP_FILE_ROWS workspaces = 62
+BACKUP_FILE_ROWS messages = 498
+BACKUP_FILE_ROWS projects = 157
++ docker compose exec -T postgres unlink /tmp/t107_backup_verify.dump
++ ls /tmp/t107_backup_verify.dump
++ echo '(container temp copy confirmed absent)'
+(container temp copy confirmed absent)
++ echo '=== END OF BACKUP VERIFY ==='
+=== END OF BACKUP VERIFY ===
