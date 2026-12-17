@@ -38,7 +38,7 @@ the conversation and every version.
 | Layer | Choice | Why |
 |---|---|---|
 | App | Next.js 15 (App Router, `output: 'standalone'`), React 19, TypeScript, Tailwind | one process serves UI + API + streaming; standalone output keeps the image small |
-| Data | PostgreSQL 16 + Drizzle ORM — 5 tables (`workspaces` / `projects` / `versions` / `messages` / `publications`), JSONB file snapshots | the version chain has to be atomic, which means a transaction, which means a real database |
+| Data | PostgreSQL 16 + Drizzle ORM — 6 tables (`workspaces` / `projects` / `versions` / `messages` / `publications` / `project_records`), JSONB file snapshots and record payloads | the version chain has to be atomic, which means a transaction, which means a real database |
 | Streaming | NDJSON over `fetch` — no WebSocket, no SSE library | works through any proxy; one line is one event; a 15 s heartbeat stops intermediaries from idling the stream out |
 | Model | any OpenAI-compatible endpoint behind an `AgentRuntime` interface | `mock` for deterministic dev, `direct` for the live model, `external` reserved for an agent server |
 | Preview | `iframe srcDoc`, strict CSP, per-render bridge token, proxied storage | no per-run container and zero cold start, while the preview still cannot reach the parent page or the network |
@@ -57,7 +57,7 @@ runtime mode and the guardrails currently in force:
 
 ```json
 {"status":"ok","mode":"live","agentRuntime":"direct","mockLlm":false,
- "db":{"ok":true,"tables":5},
+ "db":{"ok":true,"tables":6},
  "guardrails":{"llmEnabled":true,"maxConcurrentRuns":4,"dailyTokenLimit":2000000}}
 ```
 
@@ -91,7 +91,7 @@ browser ──POST /api/projects/:id/runs──▶ route handler
                                 version.created → run.completed
 ```
 
-Five decisions carry most of the weight:
+Six decisions carry most of the weight:
 
 - **`AgentRuntime` is an interface, not a vendor.** `mock`, `direct` and an
   `external` HTTP agent all satisfy it, so the control plane never learns where the
@@ -124,6 +124,21 @@ Five decisions carry most of the weight:
   network action is the user-clicked `Remix in Workbench`, which posts to
   `/api/public/publications/[slug]/remix` (CSRF token, 20/h per IP, 15-project
   cap). Two slugs can therefore never share interactive state.
+- **Hosted app data is a sixth table, not `localStorage`.** Generated apps get a
+  real per-project store: `project_records` rows carry `(project_id, scope,
+  collection, data_json jsonb)` where `scope` is `preview` or `public` and the
+  two scopes never see each other. Inside the sandbox the app reaches it through the
+  injected `window.atomsDb` Promise SDK — `list` / `create` / `update` / `remove`
+  on a collection name matching `[a-z0-9_-]{1,40}`, ≤16 KB per record, 500
+  records and 10 collections per scope — because the frame has
+  `connect-src 'none'`: the SDK posts one validated bridge message (source +
+  `null` origin + Zod schema + per-render token), the parent relays it to
+  `/api/projects/<id>/data/…` (preview) or
+  `/api/public/publications/<slug>/data/…` (public) — the scope is fixed by
+  which component mounted the frame and re-checked on the way back, so a wrong
+  path fails closed. The Workbench `Data` pane shows the same rows server-side
+  (collection census, JSON payloads, single delete, one-call clear). Public
+  writes are same-origin-only and rate limited to 60 writes/hour per IP.
 
 ## Module map
 
@@ -140,6 +155,9 @@ Five decisions carry most of the weight:
 | Publish / update / unpublish with slug reuse and a soft offline flag (`SELECT … FOR UPDATE`) | `src/app/api/projects/[id]/publish/route.ts`, `src/lib/db/publications.ts` |
 | Public page `/p/[slug]` — force-dynamic, strict CSP, own storage namespace, no workspace API | `src/app/p/[slug]/page.tsx`, `src/components/public/PublicAppView.tsx` |
 | Public `Remix in Workbench` (CSRF, 20/h per IP, dual-branch workspace reuse, 15-project cap) | `src/app/api/public/publications/[slug]/remix/route.ts` |
+| Hosted app data: `project_records` layer, dual REST Data API (preview / public scopes, 60 writes/h per IP on public) | `src/lib/db/records.ts`, `src/app/api/projects/[id]/data/**`, `src/app/api/public/publications/[slug]/data/**` |
+| `window.atomsDb` SDK + parent-side bridge relay (scope pinned by the mounting surface, re-checked on the reply) | `src/lib/preview/db-bridge.ts`, `src/lib/preview/bridge-guard.ts` |
+| Workbench `Data` pane (collection census, JSON rows, single delete, one-call clear — preview scope only) | `src/components/workspace/DataPane.tsx` |
 | `↓ Export Project` — source ZIP built with fflate, ASCII `Content-Disposition`, path-traversal guard | `src/app/api/projects/[id]/export/route.ts`, `src/lib/export/` |
 | Workbench UI (38 / 62 split, chat + activity + version cards, Preview / Code / Versions) | `src/components/` |
 | Evidence harnesses (REST gates, browser gates, guard gates, audit, QA) | `scripts/` |
@@ -148,9 +166,15 @@ Five decisions carry most of the weight:
 
 ```bash
 npm run typecheck                 # tsc --noEmit
-npm test                          # 235 unit cases passed, 4 skipped (`vitest run`);
-                                  #   with DATABASE_URL the 4 DB-integration cases run too: 239 passed
-node scripts/m5-audit.mjs         # full-history secret audit → docs/evidence/m5-secret-audit.log
+npm test                          # 303 unit cases passed, 15 skipped (`vitest run`);
+                                  #   the 15 skipped are the DB-integration cases, which run
+                                  #   against a throwaway TEST_DATABASE_URL — with one, all 318
+                                  #   pass (receipt: docs/evidence/tier1-06-vitest-db.log; no
+                                  #   src/ or package.json change since that run)
+node scripts/m5-audit.mjs --out <a path outside the repo>  # full-history secret audit;
+                                  # never write the log back into docs/evidence/ — the log
+                                  # quotes its own findings, so committing it makes the next
+                                  # run's history scan balloon
 node scripts/m5-guards.mjs --database-url <throwaway db>   # six admission gates over real HTTP
 node scripts/m5-qa.mjs --phase isolate|flow|mobile          # incognito isolation, 45 s path, mobile profile
 node scripts/m6-qa.mjs --phase first-paint|crash-lab|home-team   # M6 retest points, real browser
@@ -182,11 +206,13 @@ bubble and the run card disappear the moment the committed transcript is re-read
 ## Boundaries
 
 Deliberately **not** built: real per-run containers, arbitrary `npm install`,
-backend/BaaS hosting, multi-user login and billing, GitHub two-way sync, and a
-pixel-exact clone of the reference product's visual editor (a chip-style "edit the
-selected element" ships instead). Publishing is a read-only link plus a remix
-hand-off — there is no custom domain, no password on a published app and no
-analytics behind it.
+backend *code* execution inside the sandbox (Tier 1 ships hosted *data* —
+`project_records` / `window.atomsDb` — but a generated app still cannot run a
+server), multi-user login and billing, GitHub two-way sync, and a pixel-exact
+clone of the reference product's visual editor (a chip-style "edit the selected
+element" ships instead). Publishing is a read-only link plus a remix hand-off —
+there is no custom domain, no password on a published app and no analytics
+behind it.
 
 The seam for the real thing is already there: `AgentRuntime` for the execution
 substrate, `src/lib/preview/` for the sandbox, `guard.ts` for cost control.
